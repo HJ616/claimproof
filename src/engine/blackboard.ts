@@ -890,6 +890,43 @@ export class BlackboardEngine {
     return events.map((e) => JSON.stringify(e)).join('\n') + '\n';
   }
 
+  /** Parse an @iqidis/blackboard-mcp events.jsonl string safely (discarding blank/malformed trailing lines) */
+  public static parseEventsJsonl(raw: string): BlackboardEvent[] {
+    const lines = raw.split(/\r?\n/);
+    const parsed: BlackboardEvent[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      try {
+        const obj = JSON.parse(line) as BlackboardEvent;
+        if (obj && typeof obj.event_id === 'string' && typeof obj.revision === 'number' && typeof obj.action === 'string') {
+          parsed.push(obj);
+        }
+      } catch {
+        // Mirror @iqidis/blackboard-mcp crash-recovery behavior: ignore a malformed trailing partial line
+        if (i < lines.length - 1) {
+          throw new Error(`Malformed JSONL at line ${i + 1}`);
+        }
+      }
+    }
+    if (parsed.length === 0) {
+      throw new Error('No valid @iqidis/blackboard-mcp events found in file.');
+    }
+    return parsed.sort((a, b) => a.revision - b.revision);
+  }
+
+  /** Hydrate a mutable BlackboardEngine from existing event history (for live disputes/appends) */
+  public static fromEvents(events: BlackboardEvent[], nowFn?: () => string): BlackboardEngine {
+    if (events.length === 0) throw new Error('Cannot hydrate BlackboardEngine from empty event list.');
+    const maxRev = Math.max(...events.map((e) => e.revision));
+    const replayed = BlackboardEngine.replayToRevision(events, maxRev);
+    if (!replayed) throw new Error('Failed to replay events into a valid Blackboard snapshot.');
+    const engine = new BlackboardEngine(nowFn);
+    engine.board = replayed;
+    engine.events = JSON.parse(JSON.stringify(events)) as BlackboardEvent[];
+    return engine;
+  }
+
   /** Replay events.jsonl deterministically up to any target revision (Time-Travel Debugger!) */
   public static replayToRevision(events: BlackboardEvent[], targetRevision: number): Blackboard | null {
     const subset = events.filter((e) => e.revision <= targetRevision);

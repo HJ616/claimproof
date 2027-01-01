@@ -10,13 +10,24 @@ import { BenchmarkTab } from './components/BenchmarkTab';
 import { INSURANCE_CASES } from './engine/cases';
 import { buildCorpusMap, runCasePackSwarm } from './engine/swarm';
 import { BlackboardEngine } from './engine/blackboard';
-import { BlackboardRecord } from './engine/types';
+import { BlackboardEvent, BlackboardRecord, SwarmRunState } from './engine/types';
+
+interface LiveDisputeOp {
+  recordId: string;
+  reason: string;
+  key: string;
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('audit');
   const [selectedCaseId, setSelectedCaseId] = useState<string>(INSURANCE_CASES[0].id);
   const [stage, setStage] = useState<1 | 2>(1);
   const [tamperedByCase, setTamperedByCase] = useState<Record<string, Record<string, string>>>({});
+  const [liveDisputesByKey, setLiveDisputesByKey] = useState<Record<string, LiveDisputeOp[]>>({});
+  const [importedEvents, setImportedEvents] = useState<BlackboardEvent[] | null>(null);
+  const [importedBoardName, setImportedBoardName] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
   const [viewRevision, setViewRevision] = useState<number>(999);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
@@ -28,21 +39,60 @@ export default function App() {
   );
 
   const tamperedOverrides = tamperedByCase[selectedCase.id] ?? {};
-
-  const fullRunState = useMemo(
-    () => runCasePackSwarm(selectedCase, stage, tamperedOverrides),
-    [selectedCase, stage, tamperedOverrides]
-  );
-
-  const maxRevision = fullRunState.board.revision;
-  const clampedRevision = Math.min(viewRevision, maxRevision);
+  const disputeBucketKey = importedBoardName ? `import:${importedBoardName}` : `${selectedCase.id}:s${stage}`;
+  const activeDisputes = liveDisputesByKey[disputeBucketKey] ?? [];
 
   const corpusMap = useMemo(
     () => buildCorpusMap(selectedCase.documents, stage >= 2, tamperedOverrides),
     [selectedCase.documents, stage, tamperedOverrides]
   );
 
-  // Replayed board snapshot at clampedRevision (for time-travel scrubbing & replay animation!)
+  const fullRunState = useMemo<SwarmRunState>(() => {
+    const baseState = runCasePackSwarm(selectedCase, stage, tamperedOverrides);
+    const seedEvents = importedEvents ?? baseState.events;
+
+    if (!importedEvents && activeDisputes.length === 0) {
+      return baseState;
+    }
+
+    const engine = BlackboardEngine.fromEvents(seedEvents);
+    const boardId = engine.getBoard().id;
+    for (const op of activeDisputes) {
+      try {
+        engine.bb_record({
+          blackboard_id: boardId,
+          idempotency_key: op.key,
+          action: 'dispute',
+          record_id: op.recordId,
+          content: op.reason,
+          agent_role: 'InteractiveUser (DecisionGuard)',
+          session_stage: stage,
+        });
+      } catch {
+        // Ignore stale dispute if record not present after switch
+      }
+    }
+
+    const board = engine.getBoard();
+    const events = engine.getEvents();
+    const measurement = BlackboardEngine.bb_check(board, corpusMap);
+    const links = BlackboardEngine.bb_links(board);
+    const packet = BlackboardEngine.bb_packet(board);
+
+    return {
+      ...baseState,
+      caseId: board.id,
+      board,
+      events,
+      measurement,
+      links,
+      packet,
+    };
+  }, [selectedCase, stage, tamperedOverrides, importedEvents, activeDisputes, corpusMap]);
+
+  const maxRevision = fullRunState.board.revision;
+  const clampedRevision = Math.min(viewRevision, maxRevision);
+
   const displayedRunState = useMemo(() => {
     if (clampedRevision >= maxRevision) return fullRunState;
     const replayed = BlackboardEngine.replayToRevision(fullRunState.events, clampedRevision);
@@ -59,20 +109,20 @@ export default function App() {
     };
   }, [fullRunState, clampedRevision, maxRevision, corpusMap]);
 
-  // Keep viewRevision snapped to latest when switching case or stage
   useEffect(() => {
     setViewRevision(fullRunState.board.revision);
     const firstObs = fullRunState.board.records.find((r) => r.provenance.source_id);
     if (firstObs) {
       setSelectedRecordId(firstObs.id);
-      setActiveDocId(firstObs.provenance.source_id);
+      if (corpusMap[firstObs.provenance.source_id] !== undefined) {
+        setActiveDocId(firstObs.provenance.source_id);
+      }
     } else {
       setSelectedRecordId(null);
       setActiveDocId(selectedCase.documents[0].id);
     }
-  }, [selectedCase.id, stage, fullRunState.board.revision]);
+  }, [selectedCase.id, stage, importedBoardName, fullRunState.board.revision]);
 
-  // Replay animation stepping revision 1 -> maxRevision
   useEffect(() => {
     if (!isAnimating) return;
     if (clampedRevision >= maxRevision) {
@@ -87,12 +137,17 @@ export default function App() {
 
   const handleSelectCase = (caseId: string) => {
     setIsAnimating(false);
+    setImportedEvents(null);
+    setImportedBoardName(null);
+    setImportError(null);
     setSelectedCaseId(caseId);
     setStage(1);
   };
 
   const handleSetStage = (nextStage: 1 | 2) => {
     setIsAnimating(false);
+    setImportedEvents(null);
+    setImportedBoardName(null);
     setStage(nextStage);
   };
 
@@ -103,9 +158,42 @@ export default function App() {
 
   const handleSelectRecord = (rec: BlackboardRecord) => {
     setSelectedRecordId(rec.id);
-    if (rec.provenance.source_id) {
+    if (rec.provenance.source_id && corpusMap[rec.provenance.source_id] !== undefined) {
       setActiveDocId(rec.provenance.source_id);
     }
+  };
+
+  const handleLiveDispute = (recordId: string, reason: string) => {
+    const key = `live-dispute-${recordId}-${Date.now()}`;
+    setLiveDisputesByKey((prev) => ({
+      ...prev,
+      [disputeBucketKey]: [...(prev[disputeBucketKey] ?? []), { recordId, reason, key }],
+    }));
+  };
+
+  const handleResetLiveDisputes = () => {
+    setLiveDisputesByKey((prev) => ({
+      ...prev,
+      [disputeBucketKey]: [],
+    }));
+  };
+
+  const handleImportJsonl = (rawText: string, filename: string) => {
+    try {
+      const parsed = BlackboardEngine.parseEventsJsonl(rawText);
+      setImportError(null);
+      setImportedEvents(parsed);
+      setImportedBoardName(filename);
+      setIsAnimating(false);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Unable to parse events.jsonl file.');
+    }
+  };
+
+  const handleClearImport = () => {
+    setImportedEvents(null);
+    setImportedBoardName(null);
+    setImportError(null);
   };
 
   const handleSimulateTamper = (docId: string) => {
@@ -182,6 +270,13 @@ export default function App() {
               }}
               selectedRecordId={selectedRecordId}
               onSelectRecord={handleSelectRecord}
+              onLiveDispute={handleLiveDispute}
+              liveDisputeCount={activeDisputes.length}
+              onResetLiveDisputes={handleResetLiveDisputes}
+              onImportJsonl={handleImportJsonl}
+              importedBoardName={importedBoardName}
+              onClearImport={handleClearImport}
+              importError={importError}
             />
 
             <SourceViewer

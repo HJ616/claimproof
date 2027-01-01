@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
   AlertOctagon,
@@ -7,6 +7,10 @@ import {
   Link2,
   Quote,
   Terminal,
+  Upload,
+  Flame,
+  RotateCcw,
+  X,
 } from 'lucide-react';
 import {
   Blackboard,
@@ -26,6 +30,13 @@ interface BlackboardInspectorProps {
   onChangeRevision: (rev: number) => void;
   selectedRecordId: string | null;
   onSelectRecord: (rec: BlackboardRecord) => void;
+  onLiveDispute: (recordId: string, reason: string) => void;
+  liveDisputeCount: number;
+  onResetLiveDisputes: () => void;
+  onImportJsonl: (rawText: string, filename: string) => void;
+  importedBoardName: string | null;
+  onClearImport: () => void;
+  importError: string | null;
 }
 
 type FilterMode = 'all' | 'observation' | 'claim' | 'decision' | 'alerts';
@@ -40,9 +51,19 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
   onChangeRevision,
   selectedRecordId,
   onSelectRecord,
+  onLiveDispute,
+  liveDisputeCount,
+  onResetLiveDisputes,
+  onImportJsonl,
+  importedBoardName,
+  onClearImport,
+  importError,
 }) => {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [showJsonl, setShowJsonl] = useState(false);
+  const [disputingRecordId, setDisputingRecordId] = useState<string | null>(null);
+  const [disputeReason, setDisputeReason] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredRecords = board.records.filter((r) => {
     if (filter === 'all') return true;
@@ -61,30 +82,97 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
 
   const activeEvent = events.find((e) => e.revision === viewRevision);
 
+  const handleJsonlFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      onImportJsonl(String(reader.result ?? ''), file.name);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+    reader.readAsText(file);
+  };
+
+  const submitDispute = (recordId: string) => {
+    const trimmed = disputeReason.trim();
+    if (!trimmed) return;
+    onLiveDispute(recordId, trimmed);
+    setDisputingRecordId(null);
+    setDisputeReason('');
+  };
+
   return (
     <div className="bg-white border border-[#E5DFD3] rounded-xl flex flex-col shadow-xs overflow-hidden">
       {/* Header + Time-Travel Scrubber */}
       <div className="p-4 border-b border-[#ECE7DD] bg-[#FAF8F4] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-semibold text-sm text-[#1A1816] flex items-center gap-2">
+            <h3 className="font-semibold text-sm text-[#1A1816] flex items-center gap-2 flex-wrap">
               Persistent Blackboard State
               <span className="font-mono-code text-[11px] px-2 py-0.5 rounded bg-[#EFEAE0] text-[#57534E]">
                 schema_version: 3
               </span>
+              {importedBoardName && (
+                <span className="inline-flex items-center gap-1 font-mono-code text-[10px] px-2 py-0.5 rounded bg-[#E0F2FE] text-[#075985] border border-[#BAE6FD]">
+                  Imported: {importedBoardName}
+                  <button
+                    onClick={onClearImport}
+                    className="hover:text-[#0C4A6E] cursor-pointer"
+                    title="Return to active case"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
             </h3>
             <p className="text-xs text-[#6B645A]">
-              Click any record to jump to its exact verbatim quote in the Source Corpus Viewer.
+              Click any record to verify its quote, dispute it live to test DecisionGuard, or import
+              any <code className="font-mono-code">@iqidis/blackboard-mcp</code>{' '}
+              <code className="font-mono-code">events.jsonl</code>.
             </p>
           </div>
-          <button
-            onClick={() => setShowJsonl((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#D8D0C2] bg-white text-xs font-mono-code text-[#1A1816] hover:bg-[#F3EFE6] cursor-pointer"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            {showJsonl ? 'Hide events.jsonl' : 'Inspect events.jsonl'}
-          </button>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#D8D0C2] bg-white text-xs font-mono-code text-[#1A1816] hover:bg-[#F3EFE6] cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              Import events.jsonl
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jsonl,.ndjson,.txt"
+                onChange={handleJsonlFile}
+                className="hidden"
+              />
+            </label>
+            <button
+              onClick={() => setShowJsonl((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#D8D0C2] bg-white text-xs font-mono-code text-[#1A1816] hover:bg-[#F3EFE6] cursor-pointer"
+            >
+              <Terminal className="w-3.5 h-3.5" />
+              {showJsonl ? 'Hide log' : 'events.jsonl'}
+            </button>
+          </div>
         </div>
+
+        {importError && (
+          <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FCA5A5] text-xs text-[#991B1B]">
+            Import failed: {importError}
+          </div>
+        )}
+
+        {liveDisputeCount > 0 && (
+          <div className="p-2.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] flex items-center justify-between gap-2 text-xs text-[#92400E]">
+            <span>
+              <strong>{liveDisputeCount} interactive dispute(s)</strong> appended live to{' '}
+              <code className="font-mono-code">events.jsonl</code> (DecisionGuard active).
+            </span>
+            <button
+              onClick={onResetLiveDisputes}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#92400E] text-white text-[11px] font-medium hover:bg-[#78350F] cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" /> Reset Disputes
+            </button>
+          </div>
+        )}
 
         {/* Time-Travel Slider */}
         <div className="p-3 rounded-lg bg-white border border-[#E5DFD3] space-y-1.5">
@@ -182,6 +270,10 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
             const g = measurement.groundings[rec.id];
             const isSupported = measurement.summary.supported_by_verified.includes(rec.id);
             const isSelected = selectedRecordId === rec.id;
+            const canDispute =
+              viewRevision === maxRevision &&
+              rec.status === 'active' &&
+              (rec.type === 'observation' || rec.type === 'claim' || rec.type === 'decision');
 
             const statusBadge =
               rec.status === 'reopened'
@@ -259,13 +351,62 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
                     )}
                   </div>
 
-                  <span
-                    className={`inline-flex items-center gap-1 font-mono-code text-[10px] font-semibold px-2 py-0.5 rounded-full border ${groundingBadge.cls}`}
-                  >
-                    {groundingBadge.icon}
-                    {groundingBadge.label}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {canDispute && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDisputingRecordId(disputingRecordId === rec.id ? null : rec.id);
+                          setDisputeReason(
+                            `Insurer counter-argument challenging ${rec.id} — testing DecisionGuard atomic reopen.`
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#FCD34D] bg-[#FFFBEB] text-[#92400E] hover:bg-[#FEF3C7] font-mono-code text-[10px] font-semibold cursor-pointer"
+                        title="Trigger bb_record(action: dispute) to watch DecisionGuard atomically reopen dependent decisions"
+                      >
+                        <Flame className="w-3 h-3" /> Dispute
+                      </button>
+                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 font-mono-code text-[10px] font-semibold px-2 py-0.5 rounded-full border ${groundingBadge.cls}`}
+                    >
+                      {groundingBadge.icon}
+                      {groundingBadge.label}
+                    </span>
+                  </div>
                 </div>
+
+                {/* Inline Live Dispute Form */}
+                {disputingRecordId === rec.id && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="mb-2.5 p-2.5 rounded-lg bg-[#FFFBEB] border border-[#F59E0B] space-y-2"
+                  >
+                    <div className="text-[11px] font-mono-code font-semibold text-[#92400E]">
+                      Trigger Live bb_record(action=&quot;dispute&quot;, record_id=&quot;{rec.id}&quot;)
+                    </div>
+                    <input
+                      value={disputeReason}
+                      onChange={(e) => setDisputeReason(e.target.value)}
+                      placeholder="Enter counter-evidence or insurer objection..."
+                      className="w-full px-2.5 py-1.5 rounded border border-[#FCD34D] bg-white text-xs text-[#1A1816]"
+                    />
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        onClick={() => setDisputingRecordId(null)}
+                        className="px-2.5 py-1 rounded text-xs text-[#57534E] hover:text-[#1A1816] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => submitDispute(rec.id)}
+                        className="px-3 py-1 rounded bg-[#B45309] text-white text-xs font-semibold hover:bg-[#92400E] cursor-pointer"
+                      >
+                        Fire DecisionGuard Dispute
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Main Content */}
                 <p className="text-[13px] text-[#1A1816] leading-relaxed">{rec.content}</p>
