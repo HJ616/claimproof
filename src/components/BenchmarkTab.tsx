@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
-import { Copy, Check, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ThumbsUp,
+  Wrench,
+} from 'lucide-react';
 import {
   BENCHMARK_PROTOCOL_PROMPT,
+  FIRST_HAND_IRYS_FINDINGS,
   INITIAL_BENCHMARK_ROWS,
+  IRYS_LIVE_TEST_META,
   MARKET_STATS,
   STAGE2_FOLLOWUP_PROMPT,
 } from '../engine/benchmark';
@@ -31,6 +41,9 @@ export const BenchmarkTab: React.FC = () => {
     );
   };
 
+  const strengths = FIRST_HAND_IRYS_FINDINGS.filter((f) => f.category === 'strength');
+  const gaps = FIRST_HAND_IRYS_FINDINGS.filter((f) => f.category === 'gap');
+
   return (
     <div className="space-y-5">
       {/* Market Sizing & Product Sense Banner */}
@@ -52,14 +65,15 @@ export const BenchmarkTab: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1A1816] text-[#F8F6F1] font-mono-code text-[10px] uppercase tracking-wider">
-              <Sparkles className="w-3 h-3" /> Irys Access · Explore &amp; Compare
+              <Sparkles className="w-3 h-3" /> First-Hand Live Evaluation · {IRYS_LIVE_TEST_META.testedAt}
             </span>
             <h3 className="font-serif-display text-2xl sm:text-3xl text-[#1A1816] mt-1.5">
-              Irys Stateful Architecture vs. Stateless Chat on Multi-Session Claim Escalations
+              Irys Web (Live Run) vs. ClaimProof Blackboard vs. Stateless Chat
             </h3>
             <p className="text-xs text-[#6B645A] mt-0.5">
-              Evaluated on our 4-document + Stage 2 GRO Addendum planted-contradiction corpus (
-              <code className="font-mono-code">corpus/case1-moratorium/</code>).
+              Evaluated head-to-head on our 4-document + Stage 2 GRO Addendum corpus (
+              <code className="font-mono-code">{IRYS_LIVE_TEST_META.corpusPath}</code>) inside Irys
+              Matter <code className="font-mono-code">{IRYS_LIVE_TEST_META.matterName}</code>.
             </p>
           </div>
         </div>
@@ -74,13 +88,13 @@ export const BenchmarkTab: React.FC = () => {
                 <th className="p-3">Missing CRC Rule</th>
                 <th className="p-3">Proposal Q14(b)</th>
                 <th className="p-3">Cross-Session Reopen</th>
-                <th className="p-3">Stage 2 Token Reuse</th>
+                <th className="p-3">Stage 2 Reuse</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFEAE0]">
               {INITIAL_BENCHMARK_ROWS.map((row) => (
                 <tr key={row.system} className="hover:bg-[#FAF8F4]/70">
-                  <td className="p-3 max-w-[230px]">
+                  <td className="p-3 max-w-[240px]">
                     <div className="font-semibold text-[#1A1816]">{row.system}</div>
                     <div className="text-[11px] text-[#6B645A] mt-0.5">{row.architecture}</div>
                   </td>
@@ -88,7 +102,7 @@ export const BenchmarkTab: React.FC = () => {
                   <td className="p-3">{renderBadge(row.caughtLegacy96mTrap)}</td>
                   <td className="p-3">{renderBadge(row.caughtMissingCrc)}</td>
                   <td className="p-3">{renderBadge(row.caughtProposalDisclosure)}</td>
-                  <td className="p-3 text-[#3D3832] max-w-[200px]">{row.crossSessionReopen}</td>
+                  <td className="p-3 text-[#3D3832] max-w-[210px]">{row.crossSessionReopen}</td>
                   <td className="p-3 font-mono-code text-[#166534] font-medium">
                     {row.stage2TokenReuse}
                   </td>
@@ -120,7 +134,9 @@ export const BenchmarkTab: React.FC = () => {
                 <span className="font-medium text-[#57534E]">
                   Stateless Frontier Chat — Re-Upload &amp; Re-Read Full Corpus Every Turn/Session
                 </span>
-                <span className="font-mono-code font-semibold text-[#991B1B]">~92.4k tokens (8.2× higher)</span>
+                <span className="font-mono-code font-semibold text-[#991B1B]">
+                  ~92.4k tokens (8.2× higher)
+                </span>
               </div>
               <div className="h-3 rounded-full bg-[#E5DFD3] overflow-hidden">
                 <div className="h-full bg-[#B91C1C] rounded-full" style={{ width: '100%' }} />
@@ -130,17 +146,73 @@ export const BenchmarkTab: React.FC = () => {
         </div>
       </div>
 
+      {/* Honest First-Hand Product Teardown of Irys Web */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center gap-2">
+            <ThumbsUp className="w-4 h-4 text-[#166534]" />
+            <h3 className="font-serif-display text-2xl text-[#1A1816]">
+              What Irys Web Nailed (Live Run Evidence)
+            </h3>
+          </div>
+          <p className="text-xs text-[#6B645A]">
+            Observed verbatim during our {IRYS_LIVE_TEST_META.mode} test ({IRYS_LIVE_TEST_META.stage1SourcesCited}{' '}
+            Stage 1 citations · {IRYS_LIVE_TEST_META.stage2SourcesCited} Stage 2 citations):
+          </p>
+          <div className="space-y-3">
+            {strengths.map((item) => (
+              <div
+                key={item.title}
+                className="p-3.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] space-y-1.5"
+              >
+                <div className="text-xs font-semibold text-[#14532D]">{item.title}</div>
+                <p className="text-xs text-[#166534] leading-relaxed">{item.evidence}</p>
+                <p className="text-[11px] text-[#3F6212] pt-1 border-t border-[#BBF7D0]/70">
+                  <strong>Takeaway:</strong> {item.claimProofResponse}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-[#B45309]" />
+            <h3 className="font-serif-display text-2xl text-[#1A1816]">
+              Product &amp; UX Gaps Found → Solved by ClaimProof
+            </h3>
+          </div>
+          <p className="text-xs text-[#6B645A]">
+            Constructive field feedback from running a real consumer insurance dispute inside Irys
+            Web Workbench:
+          </p>
+          <div className="space-y-3">
+            {gaps.map((item) => (
+              <div
+                key={item.title}
+                className="p-3.5 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] space-y-1.5"
+              >
+                <div className="text-xs font-semibold text-[#78350F]">{item.title}</div>
+                <p className="text-xs text-[#92400E] leading-relaxed">{item.evidence}</p>
+                <p className="text-[11px] text-[#1A1816] pt-1 border-t border-[#FDE68A]">
+                  <strong>How ClaimProof fixes it:</strong> {item.claimProofResponse}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Reproducible Irys Web Verification Protocol */}
       <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-4">
         <div>
           <h3 className="font-serif-display text-2xl text-[#1A1816]">
-            Reproduce This Exact Evaluation in Irys Web (5-Minute Protocol)
+            Reproduce Our Exact Irys Web Evaluation (Copy-Paste Prompts)
           </h3>
           <p className="text-xs text-[#6B645A]">
-            Upload the 4 files from <code className="font-mono-code">corpus/case1-moratorium/</code>{' '}
-            into an Irys Matter, run Stage 1, then upload{' '}
-            <code className="font-mono-code">05_gro_counter_addendum_stage2.txt</code> in a fresh
-            session to test persistent matter memory.
+            Upload the 4 files from <code className="font-mono-code">{IRYS_LIVE_TEST_META.corpusPath}</code>{' '}
+            into an Irys Matter, run Stage 1, then open a fresh thread in the same Matter and upload{' '}
+            <code className="font-mono-code">05_gro_counter_addendum_stage2.txt</code>.
           </p>
         </div>
 
@@ -148,7 +220,7 @@ export const BenchmarkTab: React.FC = () => {
           <div className="p-3.5 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3] space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono-code font-semibold text-[#1A1816]">
-                Stage 1 Prompt (4 Documents)
+                Stage 1 Prompt (4 Documents · Ran 7:55 PM IST)
               </span>
               <button
                 onClick={() => copyText('s1', BENCHMARK_PROTOCOL_PROMPT)}
@@ -166,7 +238,7 @@ export const BenchmarkTab: React.FC = () => {
           <div className="p-3.5 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3] space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono-code font-semibold text-[#1A1816]">
-                Stage 2 Prompt (Cross-Session Memory Test)
+                Stage 2 Prompt (Delta Only · Ran 8:01 PM IST)
               </span>
               <button
                 onClick={() => copyText('s2', STAGE2_FOLLOWUP_PROMPT)}

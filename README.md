@@ -80,18 +80,25 @@ flowchart LR
 
 ---
 
-## 4. Irys Web vs. Stateless AI Benchmark (`Explore & Compare`)
+## 4. First-Hand Irys Web Evaluation (`Explore & Compare` — 01 Jan 2027)
 
-We tested the exact 4-document + Stage 2 GRO Addendum corpus (`corpus/case1-moratorium/`) across stateful vs. stateless workflows:
+We ran our exact 5-document Case 1 corpus (`corpus/case1-cardiac-moratorium/`) live inside **Irys Web Workbench (Thorough Mode)** on `01 Jan 2027` (`7:55 PM IST` Stage 1 + `8:01–8:02 PM IST` Stage 2 in a fresh chat inside the same Matter) and compared it directly against ClaimProof's deterministic Blackboard and stateless chat baselines:
 
-| Dimension | ClaimProof (`@iqidis/blackboard-mcp` v3) | Irys Web (Matter Workbench) | Stateless Chat Baseline |
+| Dimension | ClaimProof (`@iqidis/blackboard-mcp` v3) | Irys Web — Live Run (01 Jan 2027) | Stateless Chat Baseline |
 |---|---|---|---|
-| **64-Month Ported Continuity** | Pass (quote-verified) | Pass (cited) | Pass |
-| **Legacy 96m vs IRDAI 60m Trap** | Pass (Clause 11.2 + IRDAI Clause 13) | Pass | Partial |
-| **Missing CRC Approval Catch** | Pass (Chapter 2 Para 4b) | Pass | Frequently missed |
-| **Proposal Form Q14(b) Refutation** | Pass (reused from Stage 1 state) | Pass (matter memory) | Requires re-upload |
-| **Cross-Session Decision Reopen** | **Atomic DecisionGuard Reopen** | Persistent Matter context | None (forgets session) |
-| **Stage 2 Token Overhead** | **-91% tokens (delta only)** | Matter index reused | 100% full re-read |
+| **64-Month Ported Continuity** | Pass (quote-verified) | **Pass** (caught 63m at admission → 64m by Dec 14) | Pass |
+| **Legacy 96m vs IRDAI 60m Trap** | Pass (Clause 11.2 + IRDAI Clause 13) | **Pass** (also flagged omitted Clause 6.2 text) | Partial |
+| **Missing CRC Approval Catch** | Pass (Chapter 2 Para 4b) | **Pass** (24 numbered Stage 1 citations) | Frequently missed |
+| **Stage 2 Fraud Pivot Recall** | Pass (reused from Stage 1 state) | **Pass** (~60s, fresh chat recalled Q14(b) + cited *Indian Contract Act, 1872 § 17*) | Requires full re-upload |
+| **Cross-Session Decision Reopen** | **Atomic DecisionGuard Reopen** | Persistent Matter recall, no formal reopen graph | None (forgets session) |
+| **Stage 2 Token Overhead** | **-91% tokens (delta only)** | Uploaded delta file only (`05_gro_counter_addendum_stage2.txt`) | 100% full re-read |
+
+### Constructive Product & UX Findings from Our Live Irys Web Test
+* **What Irys Web got right:** Deep cross-document analytical discipline (reconciled exact ₹4,85,000 arithmetic, refused to invent a cashless TAT breach absent timestamps, recalled prior Matter documents in a fresh session without re-uploading, and introduced *Indian Contract Act § 17* to evaluate "established fraud").
+* **Gaps ClaimProof bridges for policyholders:**
+  1. **Consumer UX Friction:** Irys Web Workbench exposes dense multi-sidebar enterprise tooling (Matters, Tasks, Drafting Assistant, Matter Settings, horizontal-scroll attachments, trial checklists) that overwhelms everyday patients fighting a denied hospital claim. ClaimProof delivers a clean, single-purpose audit workflow.
+  2. **Secondary Blog Citation Bleed:** Alongside 24 local document references, Irys Web appended secondary third-party blog URLs (`wealthmunshi.com`, `caalley.com`) instead of grounding statutory claims solely in primary circulars. ClaimProof enforces strict byte/NFC `bb_check` + SHA-256 verification strictly over mounted primary exhibits.
+  3. **Auditable State Export:** ClaimProof makes the underlying `@iqidis/blackboard-mcp` v3 event log (`events.jsonl`), `closure_basis` DAG, and DecisionGuard reopen state transparent, time-travelable, and portable offline.
 
 ---
 
