@@ -16,6 +16,41 @@
   }
 }
 
+/* Smooth highlight pulse when a proof quote scrolls into view */
+@keyframes quote-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+    background-color: #86EFAC;
+  }
+  45% {
+    box-shadow: 0 0 0 8px rgba(22, 163, 74, 0);
+    background-color: #BBF7D0;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+    background-color: #BBF7D0;
+  }
+}
+
+.animate-quote-pulse {
+  animation: quote-pulse 1.15s ease-out 1;
+}
+
+/* React Flow polish matching ClaimProof editorial theme */
+.react-flow__attribution {
+  display: none !important;
+}
+
+.react-flow__controls button {
+  background: #ffffff;
+  border-bottom: 1px solid #e5dfd3;
+  color: #1a1816;
+}
+
+.react-flow__controls button:hover {
+  background: #f3efe6;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

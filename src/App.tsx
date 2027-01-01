@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Toaster, toast } from 'sonner';
 import { Header, ActiveTab } from './components/Header';
 import { SwarmRunner } from './components/SwarmRunner';
 import { VisualVerdict } from './components/VisualVerdict';
@@ -150,6 +151,11 @@ export default function App() {
     setImportedEvents(null);
     setImportedBoardName(null);
     setStage(nextStage);
+    if (nextStage === 2) {
+      toast.warning('Session 2 loaded — DecisionGuard auto-reopened prior verdict');
+    } else {
+      toast.info('Reset to Session 1 (initial TPA denial)');
+    }
   };
 
   const handleReplayAnimation = () => {
@@ -170,6 +176,7 @@ export default function App() {
       ...prev,
       [disputeBucketKey]: [...(prev[disputeBucketKey] ?? []), { recordId, reason, key }],
     }));
+    toast.warning(`Disputed ${recordId} — DecisionGuard checked downstream verdicts`);
   };
 
   const handleResetLiveDisputes = () => {
@@ -177,6 +184,7 @@ export default function App() {
       ...prev,
       [disputeBucketKey]: [],
     }));
+    toast.info('Cleared interactive disputes');
   };
 
   const handleImportJsonl = (rawText: string, filename: string) => {
@@ -186,8 +194,11 @@ export default function App() {
       setImportedEvents(parsed);
       setImportedBoardName(filename);
       setIsAnimating(false);
+      toast.success(`Imported ${parsed.length} events from ${filename}`);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Unable to parse events.jsonl file.');
+      const msg = err instanceof Error ? err.message : 'Unable to parse events.jsonl file.';
+      setImportError(msg);
+      toast.error(`Import failed: ${msg}`);
     }
   };
 
@@ -210,6 +221,7 @@ export default function App() {
         [docId]: mutated,
       },
     }));
+    toast.error(`Source mutated (${docId}) — SHA-256 drift detected!`);
   };
 
   const handleRestoreDoc = (docId: string) => {
@@ -218,10 +230,12 @@ export default function App() {
       delete nextCaseMap[docId];
       return { ...prev, [selectedCase.id]: nextCaseMap };
     });
+    toast.success(`Restored original ${docId} — SHA-256 hash verified`);
   };
 
   const handleResetAllTamper = () => {
     setTamperedByCase((prev) => ({ ...prev, [selectedCase.id]: {} }));
+    toast.success('All source files restored to original SHA-256 hashes');
   };
 
   const selectedRecord = useMemo(
@@ -231,6 +245,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <Toaster position="bottom-right" richColors />
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -265,6 +280,7 @@ export default function App() {
                 if (found) {
                   handleSelectRecord(found);
                   setActiveTab('audit');
+                  toast.success(`Jumped to verified quote for ${recId}`);
                 }
               }}
               onGoToAppeal={() => setActiveTab('rebuttal')}
