@@ -189,6 +189,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'paper' | 'raw'>('paper');
   const markRef = useRef<HTMLElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const visibleDocs = useMemo(
     () => documents.filter((d) => d.stageAdded <= stage),
@@ -219,7 +220,14 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
   useEffect(() => {
     if (!quoteRange || !markRef.current) return;
     const timer = window.setTimeout(() => {
-      markRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const container = scrollContainerRef.current;
+      const mark = markRef.current;
+      if (!container || !mark) return;
+      const cRect = container.getBoundingClientRect();
+      const mRect = mark.getBoundingClientRect();
+      const targetTop =
+        container.scrollTop + (mRect.top - cRect.top) - container.clientHeight / 2 + mRect.height / 2;
+      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     }, 80);
     return () => window.clearTimeout(timer);
   }, [pulseKey, quoteRange]);
@@ -367,7 +375,10 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
       )}
 
       {/* Source Document Content */}
-      <div className="p-4 sm:p-5 overflow-y-auto max-h-[620px] bg-[#F5F2EB]">
+      <div
+        ref={scrollContainerRef}
+        className="p-4 sm:p-5 overflow-y-auto max-h-[620px] bg-[#F5F2EB]"
+      >
         {!activeDoc ? (
           <p className="text-sm text-[#6B645A]">No document selected.</p>
         ) : viewMode === 'paper' ? (

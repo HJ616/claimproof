@@ -486,7 +486,7 @@ ApexCare Health Insurance Ltd.`,
   {
     id: 'case2-ped-proportionate',
     shortTitle: 'PED 36m Cap + Proportionate Deduction',
-    title: 'Meera Subramanian — ₹1.48L Partial Disallowance Audit',
+    title: 'Meera Subramanian — ₹1.49L Partial Disallowance Audit',
     subtitle: 'Superseded 48-month PED waiting period at Month 39 + unlawful proportionate deduction on fixed pharmacy & package bills',
     policyholder: 'Ms. Meera Subramanian (47, Bengaluru)',
     city: 'Bengaluru, Karnataka',

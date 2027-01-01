@@ -67,6 +67,7 @@ export default function App() {
           action: 'dispute',
           record_id: op.recordId,
           content: op.reason,
+          closure_basis: [op.recordId],
           agent_role: 'InteractiveUser (DecisionGuard)',
           session_stage: stage,
         });

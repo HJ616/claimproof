@@ -1,0 +1,6 @@
+ZENITH SHIELD HEALTH INSURANCE LTD. — CASHLESS SETTLEMENT MEMO
+Claim ID: CLM-2026-662910 | Total Hospital Bill: Rs. 2,24,000 | Paid: Rs. 1,61,600 | DEDUCTED: Rs. 62,400
+
+DEDUCTION REASONS:
+1. Rs. 38,400 — Non-Medical Consumables: Disallowed under Base Policy Annexure-II (syringes, IV cannulas, infusion kits, PPE).
+2. Rs. 24,000 — Extra Room Day (22-Dec-2026): Patient was clinically fit for discharge on 21-Dec-2026; additional 24-hour room charge billed by hospital on 22-Dec-2026 is disallowed as non-medically necessary stay.

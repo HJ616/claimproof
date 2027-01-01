@@ -1,0 +1,9 @@
+HELIOS HEALTH TPA PVT. LTD.
+CLAIM SETTLEMENT & PARTIAL DISALLOWANCE WORKSHEET
+
+Claim ID: CLM-2026-804115 | Policy: VG-BLR-2023-552108
+Claimed Amount: Rs. 3,12,000 | Approved: Rs. 1,63,500 | DISALLOWED: Rs. 1,48,500
+
+DEDUCTION BREAKDOWN:
+1. Rs. 52,000 — Gallbladder Stone Specific Waiting Period Penalty: Policy completed 39 months against legacy 48-month waiting period under Clause 5.1; applied 25% co-pay penalty.
+2. Rs. 96,500 — Blanket 33.3% Proportionate Deduction: Patient occupied Rs. 12,000/day room vs Rs. 8,000/day entitlement. Applied flat 33.3% proportionate deduction across the ENTIRE hospital bill including Rs. 74,000 inpatient pharmacy & MRP consumables and Rs. 48,000 diagnostic scans.

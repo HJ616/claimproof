@@ -77,7 +77,7 @@ const CASE_VISUAL_CARDS: Record<string, VisualComparisonItem[]> = {
       id: 'v2-3',
       title: 'Session 2: Partial Top-Up',
       insurerSaid: '"Paid ₹52K back, keeping ₹96.5K pharmacy cut"',
-      verifiedProof: 'DecisionGuard reopened ₹1.48L claim -> focused ₹96.5K appeal',
+      verifiedProof: 'DecisionGuard reopened ₹1.49L claim -> focused ₹96.5K appeal',
       targetRecordId: 'rec_008',
       stage: 2,
     },

@@ -1,0 +1,7 @@
+MEDANTA HOSPITAL, GURUGRAM — CASHLESS DESK TIMESTAMP AUDIT LOG
+Patient: Mr. Arjun Malhotra | Diagnosis: Severe Dengue Fever with Thrombocytopenia
+
+DISCHARGE AUTHORIZATION TIMELINE:
+- 21-Dec-2026, 11:10 AM: Clinical discharge summary & final itemized bill (Rs. 2,00,000) uploaded to Zenith Cashless Portal (Ref #ZC-8812).
+- 21-Dec-2026, 02:10 PM: 3-hour IRDAI statutory TAT deadline elapsed with ZERO response from insurer.
+- 21-Dec-2026, 08:25 PM: Insurer finally transmitted cashless approval (Elapsed turnaround: 9 hours 15 minutes). Hospital billing cutoff (06:00 PM) had passed, forcing overnight stay and automatic Rs. 24,000 additional day charge on 22-Dec-2026.
