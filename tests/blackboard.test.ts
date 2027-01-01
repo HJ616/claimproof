@@ -3,7 +3,15 @@ import { sha256Hex } from '../src/engine/hash';
 import { BlackboardEngine } from '../src/engine/blackboard';
 import { INSURANCE_CASES } from '../src/engine/cases';
 import { buildCorpusMap, runCasePackSwarm, runCustomZeroCostAudit } from '../src/engine/swarm';
-import { generateOmbudsmanRebuttal } from '../src/engine/rebuttal';
+import {
+  generateCustomOmbudsmanRebuttal,
+  generateOmbudsmanRebuttal,
+} from '../src/engine/rebuttal';
+import {
+  gradeAiOutputOnCase1,
+  SAMPLE_IRYS_LIVE_OUTPUT,
+  SAMPLE_STATELESS_OUTPUT,
+} from '../src/engine/grader';
 
 describe('SHA-256 FIPS 180-4 implementation', () => {
   it('matches canonical NIST SHA-256 test vectors', () => {
@@ -105,6 +113,26 @@ describe('BlackboardEngine (@iqidis/blackboard-mcp v3 compatibility)', () => {
       })
     ).toThrow(/atlas_corpus_mismatch/);
   });
+
+  it('parses events.jsonl with crash-safe trailing line recovery and supports hydrated live disputes', () => {
+    const case1 = INSURANCE_CASES[0];
+    const s1 = runCasePackSwarm(case1, 1);
+    const rawJsonl = BlackboardEngine.toEventsJsonl(s1.events) + '{"truncated_partial_line": true';
+
+    const parsed = BlackboardEngine.parseEventsJsonl(rawJsonl);
+    expect(parsed.length).toBe(s1.events.length);
+
+    const hydrated = BlackboardEngine.fromEvents(parsed);
+    const liveDispute = hydrated.bb_record({
+      blackboard_id: case1.id,
+      idempotency_key: 'interactive-dispute-test',
+      action: 'dispute',
+      record_id: 'rec_009',
+      content: 'Interactive test challenging moratorium sufficiency.',
+    });
+    expect(liveDispute.reopened_decisions).toContain('rec_012');
+    expect(liveDispute.board.revision).toBe(s1.board.revision + 1);
+  });
 });
 
 describe('ClaimProof 3 Case Packs — 100% Quote Verification, Stage 2 Reopen & SHA-256 Drift', () => {
@@ -153,19 +181,46 @@ describe('ClaimProof 3 Case Packs — 100% Quote Verification, Stage 2 Reopen & 
   });
 });
 
-describe('Custom Zero-Cost IRDAI Denial Auditor', () => {
-  it('flags moratorium, missing CRC, PED, and proportionate deductions with verified quotes', () => {
+describe('Custom Zero-Cost 8-Rule IRDAI Denial Auditor & Rebuttal Generator', () => {
+  it('flags moratorium, PED, missing CRC, proportionate, consumables, fraud, cashless TAT, and missing clause citation', () => {
     const result = runCustomZeroCostAudit({
       policyholderName: 'Test Policyholder',
       policyNumber: 'POL-2021-100',
       claimedAmountINR: 250000,
       policyText:
-        'Continuous coverage 66 months ported from prior insurer. Proportionate deduction excluded on pharmacy.',
+        'Continuous coverage 66 months ported from prior insurer. Proposal declared reading. Proportionate deduction excluded on pharmacy. Consumables Shield Rider active.',
       denialText:
-        'Claim repudiated by TPA desk officer citing non-disclosure of pre-existing condition under 8-year moratorium and proportionate deduction applied to pharmacy.',
+        'Claim repudiated by TPA desk officer citing fraudulent non-disclosure of pre-existing condition under 8-year moratorium, proportionate deduction applied to pharmacy, non-medical consumables rejected, and extra room day due to cashless discharge delay.',
     });
 
-    expect(result.matchedRules.length).toBeGreaterThanOrEqual(3);
+    expect(result.matchedRules.length).toBe(8);
     expect(['verified', 'supported']).toContain(result.runState.measurement.summary.grounding_status);
+
+    const letter = generateCustomOmbudsmanRebuttal({
+      policyholderName: 'Test Policyholder',
+      policyNumber: 'POL-2021-100',
+      claimedAmountINR: 250000,
+      runState: result.runState,
+    });
+    expect(letter).toContain('INSURANCE OMBUDSMAN REBUTTAL');
+    expect(letter).toContain('₹5,000 per day');
+  });
+});
+
+describe('Live bb_check AI Output Citation Verifier & Contradiction Grader', () => {
+  it('verifies all verbatim quotes & catches 6/6 contradictions plus blog bleed on live Irys Web run', () => {
+    const report = gradeAiOutputOnCase1(SAMPLE_IRYS_LIVE_OUTPUT);
+    expect(report.contradictionsCaught).toBe(6);
+    expect(report.quotesFound).toBeGreaterThanOrEqual(5);
+    expect(report.quotePrecisionPct).toBe(100);
+    expect(report.secondaryBlogDomains).toEqual(expect.arrayContaining(['wealthmunshi.com', 'caalley.com']));
+    expect(report.overallScore).toBeGreaterThanOrEqual(90);
+  });
+
+  it('penalizes paraphrased quotes and missed CRC approval on stateless chat sample', () => {
+    const report = gradeAiOutputOnCase1(SAMPLE_STATELESS_OUTPUT);
+    expect(report.contradictionsCaught).toBeLessThan(6);
+    expect(report.quotesVerified).toBe(0);
+    expect(report.overallScore).toBeLessThan(50);
   });
 });
