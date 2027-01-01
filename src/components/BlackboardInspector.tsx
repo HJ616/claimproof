@@ -61,6 +61,7 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
 }) => {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [showJsonl, setShowJsonl] = useState(false);
+  const [compactMode, setCompactMode] = useState(true);
   const [disputingRecordId, setDisputingRecordId] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -108,9 +109,9 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-semibold text-sm text-[#1A1816] flex items-center gap-2 flex-wrap">
-              Persistent Blackboard State
-              <span className="font-mono-code text-[11px] px-2 py-0.5 rounded bg-[#EFEAE0] text-[#57534E]">
-                schema_version: 3
+              Step-by-Step Proof Trail (Irys Blackboard)
+              <span className="font-mono-code text-[10px] px-2 py-0.5 rounded bg-[#EFEAE0] text-[#57534E]">
+                v3
               </span>
               {importedBoardName && (
                 <span className="inline-flex items-center gap-1 font-mono-code text-[10px] px-2 py-0.5 rounded bg-[#E0F2FE] text-[#075985] border border-[#BAE6FD]">
@@ -126,12 +127,21 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
               )}
             </h3>
             <p className="text-xs text-[#6B645A]">
-              Click any record to verify its quote, dispute it live to test DecisionGuard, or import
-              any <code className="font-mono-code">@iqidis/blackboard-mcp</code>{' '}
-              <code className="font-mono-code">events.jsonl</code>.
+              Click any card to highlight its proof on the right, or click <strong>Dispute</strong>{' '}
+              to watch DecisionGuard auto-reopen verdicts.
             </p>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              onClick={() => setCompactMode((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-md border text-xs font-medium cursor-pointer ${
+                compactMode
+                  ? 'border-[#D8D0C2] bg-white text-[#57534E] hover:text-[#1A1816]'
+                  : 'border-[#1A1816] bg-[#1A1816] text-white'
+              }`}
+            >
+              {compactMode ? 'Show Tech Details' : 'Simple View'}
+            </button>
             <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#D8D0C2] bg-white text-xs font-mono-code text-[#1A1816] hover:bg-[#F3EFE6] cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               Import events.jsonl
@@ -409,18 +419,24 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
                 )}
 
                 {/* Main Content */}
-                <p className="text-[13px] text-[#1A1816] leading-relaxed">{rec.content}</p>
+                <p
+                  className={`text-[13px] text-[#1A1816] leading-snug ${
+                    compactMode && !isSelected ? 'line-clamp-2' : ''
+                  }`}
+                >
+                  {rec.content}
+                </p>
 
                 {/* Reopened event banner */}
                 {rec.reopened_by_event_id && (
                   <div className="mt-2 px-2.5 py-1.5 rounded bg-[#FEF3C7] border border-[#F59E0B]/40 text-[11px] font-mono-code text-[#92400E] flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    Atomically reopened by DecisionGuard ({rec.reopened_by_event_id})
+                    Auto-reopened by DecisionGuard ({rec.reopened_by_event_id})
                   </div>
                 )}
 
-                {/* Quote provenance */}
-                {rec.provenance.quote && (
+                {/* Quote provenance (shown when expanded or selected) */}
+                {rec.provenance.quote && (!compactMode || isSelected) && (
                   <div className="mt-2.5 p-2.5 rounded-lg bg-[#FAF8F4] border-l-2 border-[#1A1816] text-xs text-[#4A453E]">
                     <div className="flex items-start gap-1.5">
                       <Quote className="w-3.5 h-3.5 text-[#8A8175] shrink-0 mt-0.5" />
@@ -446,11 +462,11 @@ export const BlackboardInspector: React.FC<BlackboardInspectorProps> = ({
                   </div>
                 )}
 
-                {/* Closure basis links */}
-                {rec.closure_basis.length > 0 && (
+                {/* Closure basis links (shown in Tech Details or when selected) */}
+                {rec.closure_basis.length > 0 && (!compactMode || isSelected) && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono-code text-[#57534E]">
                     <Link2 className="w-3 h-3 text-[#8A8175]" />
-                    <span>closure_basis:</span>
+                    <span>depends on:</span>
                     {rec.closure_basis.map((cid) => (
                       <span
                         key={cid}

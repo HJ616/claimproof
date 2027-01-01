@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Header, ActiveTab } from './components/Header';
 import { SwarmRunner } from './components/SwarmRunner';
+import { VisualVerdict } from './components/VisualVerdict';
 import { BlackboardInspector } from './components/BlackboardInspector';
 import { SourceViewer } from './components/SourceViewer';
 import { GraphView } from './components/GraphView';
@@ -241,18 +242,34 @@ export default function App() {
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         {(activeTab === 'audit' || activeTab === 'graph' || activeTab === 'rebuttal') && (
-          <SwarmRunner
-            cases={INSURANCE_CASES}
-            selectedCase={selectedCase}
-            onSelectCase={handleSelectCase}
-            stage={stage}
-            onSetStage={handleSetStage}
-            runState={displayedRunState}
-            isAnimating={isAnimating}
-            onReplayAnimation={handleReplayAnimation}
-            tamperCount={Object.keys(tamperedOverrides).length}
-            onResetTamper={handleResetAllTamper}
-          />
+          <>
+            <SwarmRunner
+              cases={INSURANCE_CASES}
+              selectedCase={selectedCase}
+              onSelectCase={handleSelectCase}
+              stage={stage}
+              onSetStage={handleSetStage}
+              runState={displayedRunState}
+              isAnimating={isAnimating}
+              onReplayAnimation={handleReplayAnimation}
+              tamperCount={Object.keys(tamperedOverrides).length}
+              onResetTamper={handleResetAllTamper}
+            />
+            <VisualVerdict
+              casePack={selectedCase}
+              runState={displayedRunState}
+              stage={stage}
+              onSetStage={handleSetStage}
+              onJumpToRecord={(recId) => {
+                const found = displayedRunState.board.records.find((r) => r.id === recId);
+                if (found) {
+                  handleSelectRecord(found);
+                  setActiveTab('audit');
+                }
+              }}
+              onGoToAppeal={() => setActiveTab('rebuttal')}
+            />
+          </>
         )}
 
         {activeTab === 'audit' && (

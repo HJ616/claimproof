@@ -29,16 +29,16 @@ export const Header: React.FC<HeaderProps> = ({
   staleCount,
 }) => {
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: string }[] = [
-    { id: 'audit', label: 'Stateful Audit', icon: <FileSearch className="w-4 h-4" /> },
+    { id: 'audit', label: '1. Case Audit', icon: <FileSearch className="w-4 h-4" /> },
     {
       id: 'graph',
-      label: 'Provenance DAG',
+      label: '2. Proof Map',
       icon: <GitBranch className="w-4 h-4" />,
       badge: reopenedCount > 0 ? `${reopenedCount} reopened` : undefined,
     },
-    { id: 'rebuttal', label: 'Ombudsman Rebuttal & Export', icon: <Scale className="w-4 h-4" /> },
-    { id: 'custom', label: 'Audit Your Claim', icon: <UploadCloud className="w-4 h-4" /> },
-    { id: 'benchmark', label: 'Irys vs. Stateless', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'rebuttal', label: '3. Appeal Letter & Export', icon: <Scale className="w-4 h-4" /> },
+    { id: 'custom', label: 'Upload Your PDF', icon: <UploadCloud className="w-4 h-4" /> },
+    { id: 'benchmark', label: 'Irys Benchmark & Grader', icon: <BarChart3 className="w-4 h-4" /> },
   ];
 
   const statusTone =
@@ -48,9 +48,16 @@ export const Header: React.FC<HeaderProps> = ({
       ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
       : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]';
 
+  const statusLabel =
+    staleCount > 0
+      ? `Tamper Alert (${staleCount} stale)`
+      : groundingStatus === 'verified' || groundingStatus === 'supported'
+      ? 'All Quotes Verified'
+      : `Grounding: ${groundingStatus}`;
+
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5DFD3] bg-[#F8F6F1]/95 backdrop-blur no-print">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg bg-[#1A1816] text-[#F8F6F1] flex items-center justify-center shadow-sm">
@@ -61,33 +68,33 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-serif-display text-2xl tracking-tight leading-none text-[#1A1816]">
                 ClaimProof
               </span>
-              <span className="px-2 py-0.5 text-[11px] font-mono-code uppercase tracking-wider rounded bg-[#EFEAE0] text-[#57534E] border border-[#E2DACB]">
+              <span className="px-2 py-0.5 text-[10px] font-mono-code uppercase tracking-wider rounded bg-[#EFEAE0] text-[#57534E] border border-[#E2DACB]">
                 Irys Blackboard v3
               </span>
             </div>
-            <p className="text-xs text-[#6B645A] mt-0.5">
-              Stateful Health Insurance Denial Auditor · Zero-API-Cost + IRDAI 2024 Grounding
+            <p className="text-xs text-[#6B645A]">
+              Prove unlawful health insurance denials with verified quotes · $0 Offline
             </p>
           </div>
         </div>
 
-        {/* Live Blackboard Telemetry Pill */}
+        {/* Clean Status Pills */}
         <div className="flex items-center gap-2 flex-wrap">
           <span
             className={`px-2.5 py-1 rounded-full text-xs font-mono-code font-medium border ${statusTone}`}
           >
-            bb_check: {staleCount > 0 ? `DRIFT (${staleCount} stale)` : groundingStatus.toUpperCase()}
+            {statusLabel}
           </span>
           <span className="px-2.5 py-1 rounded-full text-xs font-mono-code bg-[#EFEAE0] text-[#1A1816] border border-[#E2DACB]">
             rev {revision}
           </span>
           <a
-            href="https://github.com/dl1683/irys-stateful-swarms"
+            href="https://github.com/HJ616/claimproof"
             target="_blank"
             rel="noreferrer"
             className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[#57534E] hover:text-[#1A1816] border border-[#E2DACB] bg-white transition-colors"
           >
-            Stateful Swarms <ExternalLink className="w-3 h-3" />
+            GitHub <ExternalLink className="w-3 h-3" />
           </a>
         </div>
       </div>

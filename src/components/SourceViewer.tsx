@@ -105,10 +105,10 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
           <div>
             <h3 className="font-semibold text-sm text-[#1A1816] flex items-center gap-2">
               <FileText className="w-4 h-4 text-[#57534E]" />
-              Mounted Evidence Corpus (`bb_check`)
+              Original Documents (Live Proof Highlight)
             </h3>
             <p className="text-xs text-[#6B645A]">
-              Live SHA-256 integrity & deterministic verbatim quote verification.
+              Exact verified clause glows green · SHA-256 tamper protection active.
             </p>
           </div>
 
@@ -130,7 +130,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
                 </>
               ) : (
                 <>
-                  <Wrench className="w-3.5 h-3.5" /> Simulate Tamper (Test Drift)
+                  <Wrench className="w-3.5 h-3.5" /> Test Anti-Tamper (Edit File)
                 </>
               )}
             </button>
