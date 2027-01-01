@@ -1,0 +1,187 @@
+import React, { useState } from 'react';
+import { Copy, Check, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import {
+  BENCHMARK_PROTOCOL_PROMPT,
+  INITIAL_BENCHMARK_ROWS,
+  MARKET_STATS,
+  STAGE2_FOLLOWUP_PROMPT,
+} from '../engine/benchmark';
+
+export const BenchmarkTab: React.FC = () => {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyText = async (id: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  const renderBadge = (status: string) => {
+    if (status === 'Pass') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] font-mono-code text-[11px] font-semibold">
+          <CheckCircle2 className="w-3 h-3" /> PASS
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-mono-code text-[11px] font-semibold">
+        <AlertCircle className="w-3 h-3" /> {status.toUpperCase()}
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Market Sizing & Product Sense Banner */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {MARKET_STATS.map((stat) => (
+          <div
+            key={stat.label}
+            className="bg-white border border-[#E5DFD3] rounded-xl p-4 shadow-xs"
+          >
+            <div className="text-[11px] font-medium text-[#6B645A]">{stat.label}</div>
+            <div className="font-serif-display text-3xl text-[#1A1816] mt-1">{stat.value}</div>
+            <p className="text-xs text-[#57534E] mt-1.5 leading-relaxed">{stat.detail}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Head-to-Head Comparison Matrix */}
+      <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1A1816] text-[#F8F6F1] font-mono-code text-[10px] uppercase tracking-wider">
+              <Sparkles className="w-3 h-3" /> Irys Access · Explore &amp; Compare
+            </span>
+            <h3 className="font-serif-display text-2xl sm:text-3xl text-[#1A1816] mt-1.5">
+              Irys Stateful Architecture vs. Stateless Chat on Multi-Session Claim Escalations
+            </h3>
+            <p className="text-xs text-[#6B645A] mt-0.5">
+              Evaluated on our 4-document + Stage 2 GRO Addendum planted-contradiction corpus (
+              <code className="font-mono-code">corpus/case1-moratorium/</code>).
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[#E5DFD3] bg-[#FAF8F4] font-mono-code text-[11px] text-[#57534E]">
+                <th className="p-3">System</th>
+                <th className="p-3">64m Ported Continuity</th>
+                <th className="p-3">Legacy 96m Trap</th>
+                <th className="p-3">Missing CRC Rule</th>
+                <th className="p-3">Proposal Q14(b)</th>
+                <th className="p-3">Cross-Session Reopen</th>
+                <th className="p-3">Stage 2 Token Reuse</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFEAE0]">
+              {INITIAL_BENCHMARK_ROWS.map((row) => (
+                <tr key={row.system} className="hover:bg-[#FAF8F4]/70">
+                  <td className="p-3 max-w-[230px]">
+                    <div className="font-semibold text-[#1A1816]">{row.system}</div>
+                    <div className="text-[11px] text-[#6B645A] mt-0.5">{row.architecture}</div>
+                  </td>
+                  <td className="p-3">{renderBadge(row.caughtPorted64m)}</td>
+                  <td className="p-3">{renderBadge(row.caughtLegacy96mTrap)}</td>
+                  <td className="p-3">{renderBadge(row.caughtMissingCrc)}</td>
+                  <td className="p-3">{renderBadge(row.caughtProposalDisclosure)}</td>
+                  <td className="p-3 text-[#3D3832] max-w-[200px]">{row.crossSessionReopen}</td>
+                  <td className="p-3 font-mono-code text-[#166534] font-medium">
+                    {row.stage2TokenReuse}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Visual Token Economics Bar Comparison */}
+        <div className="p-4 rounded-xl bg-[#FAF8F4] border border-[#ECE7DD] space-y-3">
+          <div className="text-xs font-semibold text-[#1A1816]">
+            Cumulative Token Overhead Across a 3-Session Insurance Escalation (TPA → GRO → Ombudsman)
+          </div>
+          <div className="space-y-2.5">
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="font-medium text-[#1A1816]">
+                  Stateful Blackboard (ClaimProof / Irys) — Read Policy Once, Audit Delta Only
+                </span>
+                <span className="font-mono-code font-semibold text-[#166534]">~11.2k tokens</span>
+              </div>
+              <div className="h-3 rounded-full bg-[#E5DFD3] overflow-hidden">
+                <div className="h-full bg-[#166534] rounded-full" style={{ width: '13%' }} />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="font-medium text-[#57534E]">
+                  Stateless Frontier Chat — Re-Upload &amp; Re-Read Full Corpus Every Turn/Session
+                </span>
+                <span className="font-mono-code font-semibold text-[#991B1B]">~92.4k tokens (8.2× higher)</span>
+              </div>
+              <div className="h-3 rounded-full bg-[#E5DFD3] overflow-hidden">
+                <div className="h-full bg-[#B91C1C] rounded-full" style={{ width: '100%' }} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Reproducible Irys Web Verification Protocol */}
+      <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-4">
+        <div>
+          <h3 className="font-serif-display text-2xl text-[#1A1816]">
+            Reproduce This Exact Evaluation in Irys Web (5-Minute Protocol)
+          </h3>
+          <p className="text-xs text-[#6B645A]">
+            Upload the 4 files from <code className="font-mono-code">corpus/case1-moratorium/</code>{' '}
+            into an Irys Matter, run Stage 1, then upload{' '}
+            <code className="font-mono-code">05_gro_counter_addendum_stage2.txt</code> in a fresh
+            session to test persistent matter memory.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-3.5 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono-code font-semibold text-[#1A1816]">
+                Stage 1 Prompt (4 Documents)
+              </span>
+              <button
+                onClick={() => copyText('s1', BENCHMARK_PROTOCOL_PROMPT)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#D8D0C2] text-[11px] cursor-pointer"
+              >
+                {copiedId === 's1' ? <Check className="w-3 h-3 text-[#166534]" /> : <Copy className="w-3 h-3" />}
+                {copiedId === 's1' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap text-[11px] font-mono-code text-[#4A453E] leading-relaxed">
+              {BENCHMARK_PROTOCOL_PROMPT}
+            </pre>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono-code font-semibold text-[#1A1816]">
+                Stage 2 Prompt (Cross-Session Memory Test)
+              </span>
+              <button
+                onClick={() => copyText('s2', STAGE2_FOLLOWUP_PROMPT)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#D8D0C2] text-[11px] cursor-pointer"
+              >
+                {copiedId === 's2' ? <Check className="w-3 h-3 text-[#166534]" /> : <Copy className="w-3 h-3" />}
+                {copiedId === 's2' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap text-[11px] font-mono-code text-[#4A453E] leading-relaxed">
+              {STAGE2_FOLLOWUP_PROMPT}
+            </pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
