@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Copy,
   Check,
@@ -7,6 +7,9 @@ import {
   Sparkles,
   ThumbsUp,
   Wrench,
+  ShieldCheck,
+  AlertTriangle,
+  ScanSearch,
 } from 'lucide-react';
 import {
   BENCHMARK_PROTOCOL_PROMPT,
@@ -16,9 +19,17 @@ import {
   MARKET_STATS,
   STAGE2_FOLLOWUP_PROMPT,
 } from '../engine/benchmark';
+import {
+  gradeAiOutputOnCase1,
+  SAMPLE_IRYS_LIVE_OUTPUT,
+  SAMPLE_STATELESS_OUTPUT,
+} from '../engine/grader';
 
 export const BenchmarkTab: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [graderInput, setGraderInput] = useState<string>(SAMPLE_IRYS_LIVE_OUTPUT);
+
+  const gradeReport = useMemo(() => gradeAiOutputOnCase1(graderInput), [graderInput]);
 
   const copyText = async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -58,6 +69,152 @@ export const BenchmarkTab: React.FC = () => {
             <p className="text-xs text-[#57534E] mt-1.5 leading-relaxed">{stat.detail}</p>
           </div>
         ))}
+      </div>
+
+      {/* Interactive Live AI Output Citation Verifier (bb_check Grader) */}
+      <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] font-mono-code text-[10px] font-semibold uppercase tracking-wider">
+              <ScanSearch className="w-3 h-3" /> Interactive Zero-Cost bb_check Grader
+            </span>
+            <h3 className="font-serif-display text-2xl sm:text-3xl text-[#1A1816] mt-1">
+              Live AI Output Citation Verifier &amp; Contradiction Grader
+            </h3>
+            <p className="text-xs text-[#6B645A] mt-0.5">
+              Paste any answer from <strong>Irys Web, ChatGPT, Gemini, or Claude</strong> on Case
+              1. ClaimProof deterministically verifies every quoted phrase verbatim against the 5
+              corpus files, checks 6 planted contradictions, and catches secondary web-blog bleed.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setGraderInput(SAMPLE_IRYS_LIVE_OUTPUT)}
+              className="px-3 py-1.5 rounded-lg bg-[#1A1816] text-[#F8F6F1] text-xs font-medium hover:bg-[#322E2A] cursor-pointer"
+            >
+              Load Real Jan 1 Irys Web Run
+            </button>
+            <button
+              onClick={() => setGraderInput(SAMPLE_STATELESS_OUTPUT)}
+              className="px-3 py-1.5 rounded-lg border border-[#D8D0C2] bg-[#FAF8F4] text-[#1A1816] text-xs font-medium hover:bg-[#EFEAE0] cursor-pointer"
+            >
+              Load Stateless Chat Sample
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Paste Box */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-[#1A1816]">
+              AI Response to Verify (uses exact Case 1 corpus bytes):
+            </label>
+            <textarea
+              rows={11}
+              value={graderInput}
+              onChange={(e) => setGraderInput(e.target.value)}
+              placeholder="Paste output from Irys Web, ChatGPT, Claude, or Gemini here..."
+              className="w-full p-3 rounded-lg border border-[#D8D0C2] bg-[#FAF8F4] font-mono-code text-xs leading-relaxed text-[#1A1816]"
+            />
+          </div>
+
+          {/* Live Scorecard */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-3 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3]">
+                <div className="text-[11px] text-[#6B645A]">Composite Score</div>
+                <div
+                  className={`font-serif-display text-3xl mt-0.5 ${
+                    gradeReport.overallScore >= 85
+                      ? 'text-[#166534]'
+                      : gradeReport.overallScore >= 60
+                      ? 'text-[#B45309]'
+                      : 'text-[#991B1B]'
+                  }`}
+                >
+                  {gradeReport.overallScore}/100
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3]">
+                <div className="text-[11px] text-[#6B645A]">Contradictions</div>
+                <div className="font-mono-code text-xl font-bold text-[#1A1816] mt-1">
+                  {gradeReport.contradictionsCaught}/{gradeReport.contradictionsTotal}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3]">
+                <div className="text-[11px] text-[#6B645A]">Verbatim Quotes</div>
+                <div className="font-mono-code text-xl font-bold text-[#1A1816] mt-1">
+                  {gradeReport.quotesVerified}/{gradeReport.quotesFound}{' '}
+                  <span className="text-xs font-normal text-[#6B645A]">
+                    ({gradeReport.quotePrecisionPct}%)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-xs text-[#3D3832] px-3 py-2 rounded-lg bg-[#F3EFE6] border border-[#E2DACB]">
+              {gradeReport.verdict}
+            </div>
+
+            {gradeReport.secondaryBlogDomains.length > 0 && (
+              <div className="px-3 py-2 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-xs text-[#92400E] flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  <strong>Secondary Web-Blog Citation Bleed Detected:</strong>{' '}
+                  <code className="font-mono-code">
+                    {gradeReport.secondaryBlogDomains.join(', ')}
+                  </code>{' '}
+                  (non-primary source)
+                </span>
+              </div>
+            )}
+
+            {/* Contradiction checklist */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {gradeReport.contradictionChecks.map((c) => (
+                <div
+                  key={c.id}
+                  className={`px-2.5 py-1.5 rounded-md border text-[11px] flex items-center gap-1.5 ${
+                    c.caught
+                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                      : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                  }`}
+                >
+                  {c.caught ? (
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span className="truncate" title={c.label}>
+                    {c.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Individual quote bb_check verification results */}
+            {gradeReport.quoteChecks.length > 0 && (
+              <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                {gradeReport.quoteChecks.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className={`px-2.5 py-1.5 rounded border text-[11px] flex items-start justify-between gap-2 ${
+                      q.verified
+                        ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#14532D]'
+                        : 'bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]'
+                    }`}
+                  >
+                    <span className="italic line-clamp-2">&ldquo;{q.quote}&rdquo;</span>
+                    <span className="font-mono-code text-[10px] font-bold shrink-0">
+                      {q.verified ? `VERIFIED (${q.matchedSourceId?.slice(0, 14)}…)` : 'PARAPHRASED / FAIL'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Head-to-Head Comparison Matrix */}
