@@ -1,6 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { Blackboard, BoardMeasurement, BlackboardRecord } from '../engine/types';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  MarkerType,
+  Handle,
+  Position,
+  useNodesState,
+  type Node,
+  type Edge,
+  type NodeProps,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
 import { Quote, Link2, RotateCcw } from 'lucide-react';
+import { Blackboard, BoardMeasurement, BlackboardRecord } from '../engine/types';
 
 interface GraphViewProps {
   board: Blackboard;
@@ -9,10 +23,71 @@ interface GraphViewProps {
   onSelectRecord: (rec: BlackboardRecord) => void;
 }
 
+interface ProofNodeData extends Record<string, unknown> {
+  rec: BlackboardRecord;
+  badgeText: string;
+  badgeColor: string;
+  bgColor: string;
+  borderColor: string;
+  isSelected: boolean;
+  dimmed: boolean;
+  columnLabel: string;
+}
+
+type ProofFlowNode = Node<ProofNodeData, 'proof'>;
+
+const ProofNode: React.FC<NodeProps<ProofFlowNode>> = ({ data }) => {
+  const { rec, badgeText, badgeColor, bgColor, borderColor, isSelected, dimmed } = data;
+  const snippet = rec.content.length > 82 ? `${rec.content.slice(0, 82)}…` : rec.content;
+
+  return (
+    <div
+      style={{
+        backgroundColor: bgColor,
+        borderColor: isSelected ? '#1A1816' : borderColor,
+        borderWidth: isSelected ? 2.5 : 1.5,
+        opacity: dimmed ? 0.28 : 1,
+        width: 280,
+      }}
+      className="rounded-xl border shadow-sm px-3 py-2.5 transition-opacity cursor-pointer"
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!w-2 !h-2 !bg-[#6B645A] !border-white"
+      />
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <span className="font-mono-code text-[10.5px] font-bold text-[#1A1816] truncate">
+          {rec.id} · {rec.type.toUpperCase()}
+        </span>
+        <span
+          style={{ color: badgeColor }}
+          className="font-mono-code text-[9.5px] font-bold uppercase shrink-0"
+        >
+          {badgeText}
+        </span>
+      </div>
+      <div className="text-[11.5px] leading-snug text-[#34302B] line-clamp-2">{snippet}</div>
+      {rec.reopened_by_event_id && (
+        <div className="mt-1 text-[9.5px] font-mono-code font-semibold text-[#B45309]">
+          Reopened by DecisionGuard
+        </div>
+      )}
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!w-2 !h-2 !bg-[#6B645A] !border-white"
+      />
+    </div>
+  );
+};
+
+const NODE_TYPES = { proof: ProofNode };
+
 const COLUMN_ORDER: { title: string; types: string[]; x: number }[] = [
-  { title: '1. Verified Facts (Documents)', types: ['observation'], x: 35 },
-  { title: '2. Contradictions & Disputes', types: ['claim', 'challenge', 'resolution'], x: 365 },
-  { title: '3. Verdicts & Handoffs', types: ['decision', 'handoff', 'question'], x: 695 },
+  { title: '1. Verified Facts', types: ['observation'], x: 40 },
+  { title: '2. Contradictions & Disputes', types: ['claim', 'challenge', 'resolution'], x: 400 },
+  { title: '3. Verdicts & Handoffs', types: ['decision', 'handoff', 'question'], x: 760 },
 ];
 
 export const GraphView: React.FC<GraphViewProps> = ({
@@ -23,31 +98,14 @@ export const GraphView: React.FC<GraphViewProps> = ({
 }) => {
   const [traceMode, setTraceMode] = useState<boolean>(true);
 
-  const { nodes, edges, height, connectedSet } = useMemo(() => {
-    const posMap = new Map<
-      string,
-      { x: number; y: number; w: number; h: number; rec: BlackboardRecord }
-    >();
-    const nodeW = 270;
-    const nodeH = 72;
-    const gapY = 16;
+  const { computedNodes, computedEdges, connectedSet } = useMemo(() => {
+    const rawEdges: { from: string; to: string; kind: string; isDispute: boolean }[] = [];
+    const nodeIds = new Set(board.records.map((r) => r.id));
 
-    let maxH = 380;
-
-    for (const col of COLUMN_ORDER) {
-      const colRecs = board.records.filter((r) => col.types.includes(r.type));
-      colRecs.forEach((rec, idx) => {
-        const y = 52 + idx * (nodeH + gapY);
-        posMap.set(rec.id, { x: col.x, y, w: nodeW, h: nodeH, rec });
-        maxH = Math.max(maxH, y + nodeH + 36);
-      });
-    }
-
-    const edgeList: { from: string; to: string; kind: string; isDispute: boolean }[] = [];
     for (const rec of board.records) {
       for (const basisId of rec.closure_basis) {
-        if (posMap.has(basisId) && posMap.has(rec.id)) {
-          edgeList.push({
+        if (nodeIds.has(basisId)) {
+          rawEdges.push({
             from: basisId,
             to: rec.id,
             kind: 'closure_basis',
@@ -56,12 +114,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
         }
       }
       for (const link of rec.links) {
-        if (
-          posMap.has(link.target_id) &&
-          posMap.has(rec.id) &&
-          !rec.closure_basis.includes(link.target_id)
-        ) {
-          edgeList.push({
+        if (nodeIds.has(link.target_id) && !rec.closure_basis.includes(link.target_id)) {
+          rawEdges.push({
             from: link.target_id,
             to: rec.id,
             kind: link.kind,
@@ -71,26 +125,23 @@ export const GraphView: React.FC<GraphViewProps> = ({
       }
     }
 
-    // Transitive lineage tracing (click ANY node to light up its full upstream & downstream proof chain!)
     const connected = new Set<string>();
     if (selectedRecordId && traceMode) {
       connected.add(selectedRecordId);
-      // Walk upstream
       const upQ = [selectedRecordId];
       while (upQ.length > 0) {
         const curr = upQ.shift()!;
-        for (const e of edgeList) {
+        for (const e of rawEdges) {
           if (e.to === curr && !connected.has(e.from)) {
             connected.add(e.from);
             upQ.push(e.from);
           }
         }
       }
-      // Walk downstream
       const downQ = [selectedRecordId];
       while (downQ.length > 0) {
         const curr = downQ.shift()!;
-        for (const e of edgeList) {
+        for (const e of rawEdges) {
           if (e.from === curr && !connected.has(e.to)) {
             connected.add(e.to);
             downQ.push(e.to);
@@ -99,15 +150,104 @@ export const GraphView: React.FC<GraphViewProps> = ({
       }
     }
 
-    return {
-      nodes: Array.from(posMap.values()),
-      edges: edgeList,
-      height: maxH,
-      connectedSet: connected,
-    };
-  }, [board, selectedRecordId, traceMode]);
+    const builtNodes: ProofFlowNode[] = [];
+    for (const col of COLUMN_ORDER) {
+      const colRecs = board.records.filter((r) => col.types.includes(r.type));
+      colRecs.forEach((rec, idx) => {
+        const g = measurement.groundings[rec.id]?.grounding ?? 'unknown';
+        const isSupported = measurement.summary.supported_by_verified.includes(rec.id);
+        const isSelected = selectedRecordId === rec.id;
+        const dimmed = Boolean(traceMode && selectedRecordId && !connected.has(rec.id));
 
-  const posLookup = useMemo(() => new Map(nodes.map((n) => [n.rec.id, n])), [nodes]);
+        let bgColor = '#FFFFFF';
+        let borderColor = '#D8D0C2';
+        let badgeColor = '#57534E';
+        if (rec.status === 'reopened') {
+          bgColor = '#FFFBEB';
+          borderColor = '#D97706';
+          badgeColor = '#B45309';
+        } else if (rec.status === 'disputed' || g === 'failed') {
+          bgColor = '#FEF2F2';
+          borderColor = '#DC2626';
+          badgeColor = '#B91C1C';
+        } else if (g === 'verified') {
+          bgColor = '#F0FDF4';
+          borderColor = '#16A34A';
+          badgeColor = '#166534';
+        } else if (isSupported) {
+          bgColor = '#F0F9FF';
+          borderColor = '#0284C7';
+          badgeColor = '#0369A1';
+        }
+
+        const badgeText =
+          rec.status === 'active'
+            ? isSupported
+              ? 'SUPPORTED'
+              : g.toUpperCase()
+            : rec.status.toUpperCase();
+
+        builtNodes.push({
+          id: rec.id,
+          type: 'proof',
+          position: { x: col.x, y: 24 + idx * 118 },
+          data: {
+            rec,
+            badgeText,
+            badgeColor,
+            bgColor,
+            borderColor,
+            isSelected,
+            dimmed,
+            columnLabel: col.title,
+          },
+        });
+      });
+    }
+
+    const builtEdges: Edge[] = rawEdges.map((edge, i) => {
+      const inChain = Boolean(
+        traceMode && selectedRecordId && connected.has(edge.from) && connected.has(edge.to)
+      );
+      const dimmed = Boolean(traceMode && selectedRecordId && !inChain);
+      const stroke = edge.isDispute ? '#D97706' : inChain ? '#1A1816' : '#B8B0A2';
+      return {
+        id: `${edge.from}-${edge.to}-${edge.kind}-${i}`,
+        source: edge.from,
+        target: edge.to,
+        animated: edge.isDispute || inChain,
+        style: {
+          stroke,
+          strokeWidth: edge.isDispute || inChain ? 2.2 : 1.3,
+          strokeDasharray: edge.kind === 'closure_basis' ? undefined : '5 4',
+          opacity: dimmed ? 0.16 : 0.92,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: stroke,
+          width: 16,
+          height: 16,
+        },
+      };
+    });
+
+    return { computedNodes: builtNodes, computedEdges: builtEdges, connectedSet: connected };
+  }, [board, measurement, selectedRecordId, traceMode]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<ProofFlowNode>(computedNodes);
+
+  // Sync visual styling & graph structure while preserving user drag positions for matching board IDs
+  useEffect(() => {
+    setNodes((prev) => {
+      const prevPos = new Map(prev.map((n) => [n.id, n.position]));
+      const sameSize = prev.length === computedNodes.length && computedNodes.every((n) => prevPos.has(n.id));
+      return computedNodes.map((n) => ({
+        ...n,
+        position: sameSize ? (prevPos.get(n.id) ?? n.position) : n.position,
+      }));
+    });
+  }, [computedNodes, setNodes]);
+
   const activeNode = board.records.find((r) => r.id === selectedRecordId) ?? null;
 
   return (
@@ -115,11 +255,11 @@ export const GraphView: React.FC<GraphViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-serif-display text-2xl text-[#1A1816]">
-            Interactive Proof Map (Click Any Box to Trace Its Chain)
+            Interactive Proof Map (Pan, Zoom, Drag &amp; Trace Chains)
           </h3>
           <p className="text-xs text-[#6B645A]">
-            Click a Verdict on the right to highlight every document quote that supports it — or
-            click a Disputed fact to see which decisions reopen.
+            Drag boxes to organize, scroll to zoom, or click any box to animate its full upstream
+            and downstream proof chain.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-code">
@@ -139,11 +279,26 @@ export const GraphView: React.FC<GraphViewProps> = ({
         </div>
       </div>
 
+      {/* Column legend pills */}
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-code text-[#57534E]">
+        <span className="px-2.5 py-0.5 rounded-full bg-[#FAF8F4] border border-[#E5DFD3]">
+          Col 1: Verified Document Facts
+        </span>
+        <span>→</span>
+        <span className="px-2.5 py-0.5 rounded-full bg-[#FAF8F4] border border-[#E5DFD3]">
+          Col 2: Contradictions &amp; Disputes
+        </span>
+        <span>→</span>
+        <span className="px-2.5 py-0.5 rounded-full bg-[#FAF8F4] border border-[#E5DFD3]">
+          Col 3: Verdicts &amp; Handoffs
+        </span>
+      </div>
+
       {/* Selected Node Live Inspector Strip */}
       {activeNode && (
         <div className="p-3.5 rounded-xl bg-[#FAF8F4] border border-[#1A1816]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-mono-code">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono-code">
               <span className="font-bold text-[#1A1816]">{activeNode.id}</span>
               <span className="px-1.5 py-0.5 rounded bg-[#1A1816] text-white text-[10px] uppercase">
                 {activeNode.type}
@@ -179,183 +334,32 @@ export const GraphView: React.FC<GraphViewProps> = ({
         </div>
       )}
 
-      <div className="overflow-x-auto border border-[#ECE7DD] rounded-lg bg-[#FAF8F4]">
-        <svg width="1000" height={height} className="block mx-auto">
-          <defs>
-            <marker
-              id="arrow-neutral"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#9A9182" />
-            </marker>
-            <marker
-              id="arrow-strong"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1A1816" />
-            </marker>
-            <marker
-              id="arrow-alert"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
-            </marker>
-          </defs>
-
-          {COLUMN_ORDER.map((col) => (
-            <text
-              key={col.title}
-              x={col.x}
-              y={28}
-              fill="#6B645A"
-              fontSize="11"
-              fontWeight="600"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {col.title.toUpperCase()}
-            </text>
-          ))}
-
-          {edges.map((edge, i) => {
-            const a = posLookup.get(edge.from);
-            const b = posLookup.get(edge.to);
-            if (!a || !b) return null;
-            const x1 = a.x + a.w;
-            const y1 = a.y + a.h / 2;
-            const x2 = b.x;
-            const y2 = b.y + b.h / 2;
-            const midX = (x1 + x2) / 2;
-            const inChain =
-              traceMode &&
-              selectedRecordId &&
-              connectedSet.has(edge.from) &&
-              connectedSet.has(edge.to);
-            const dimmed = traceMode && selectedRecordId && !inChain;
-
-            const pathD =
-              a.x === b.x
-                ? `M ${a.x + a.w} ${y1} C ${a.x + a.w + 38} ${y1}, ${b.x + b.w + 38} ${y2}, ${b.x + b.w} ${y2}`
-                : `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
-
-            return (
-              <path
-                key={`${edge.from}-${edge.to}-${i}`}
-                d={pathD}
-                fill="none"
-                stroke={
-                  edge.isDispute ? '#D97706' : inChain ? '#1A1816' : '#C5BDB0'
-                }
-                strokeWidth={inChain || edge.isDispute ? 2.2 : 1.2}
-                strokeDasharray={edge.kind === 'closure_basis' ? undefined : '4 3'}
-                markerEnd={
-                  edge.isDispute
-                    ? 'url(#arrow-alert)'
-                    : inChain
-                    ? 'url(#arrow-strong)'
-                    : 'url(#arrow-neutral)'
-                }
-                opacity={dimmed ? 0.18 : 0.92}
-              />
-            );
-          })}
-
-          {nodes.map(({ x, y, w, h, rec }) => {
-            const g = measurement.groundings[rec.id]?.grounding ?? 'unknown';
-            const isSupported = measurement.summary.supported_by_verified.includes(rec.id);
-            const isSelected = selectedRecordId === rec.id;
-            const dimmed = traceMode && selectedRecordId && !connectedSet.has(rec.id);
-
-            let fill = '#FFFFFF';
-            let stroke = '#D8D0C2';
-            if (rec.status === 'reopened') {
-              fill = '#FFFBEB';
-              stroke = '#D97706';
-            } else if (rec.status === 'disputed' || g === 'failed') {
-              fill = '#FEF2F2';
-              stroke = '#DC2626';
-            } else if (g === 'verified') {
-              fill = '#F0FDF4';
-              stroke = '#16A34A';
-            } else if (isSupported) {
-              fill = '#F0F9FF';
-              stroke = '#0284C7';
-            }
-            if (isSelected) stroke = '#1A1816';
-
-            const snippet =
-              rec.content.length > 68 ? `${rec.content.slice(0, 68)}…` : rec.content;
-
-            return (
-              <g
-                key={rec.id}
-                transform={`translate(${x}, ${y})`}
-                onClick={() => onSelectRecord(rec)}
-                className="cursor-pointer transition-opacity"
-                opacity={dimmed ? 0.28 : 1}
-              >
-                <rect
-                  width={w}
-                  height={h}
-                  rx="8"
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={isSelected ? 2.6 : 1.3}
-                />
-                <text
-                  x="10"
-                  y="18"
-                  fontSize="10.5"
-                  fontWeight="700"
-                  fontFamily="JetBrains Mono, monospace"
-                  fill="#1A1816"
-                >
-                  {rec.id} · {rec.type.toUpperCase()}
-                </text>
-                <text
-                  x={w - 10}
-                  y="18"
-                  textAnchor="end"
-                  fontSize="9.5"
-                  fontWeight="700"
-                  fontFamily="JetBrains Mono, monospace"
-                  fill={
-                    rec.status === 'reopened'
-                      ? '#B45309'
-                      : rec.status === 'disputed' || g === 'failed'
-                      ? '#B91C1C'
-                      : '#166534'
-                  }
-                >
-                  {rec.status === 'active'
-                    ? isSupported
-                      ? 'SUPPORTED'
-                      : g.toUpperCase()
-                    : rec.status.toUpperCase()}
-                </text>
-                <foreignObject x="10" y="24" width={w - 20} height={h - 28}>
-                  <div className="text-[11px] leading-snug text-[#3D3832] overflow-hidden">
-                    {snippet}
-                  </div>
-                </foreignObject>
-              </g>
-            );
-          })}
-        </svg>
+      {/* Explicit-height React Flow canvas */}
+      <div className="h-[560px] w-full border border-[#ECE7DD] rounded-xl overflow-hidden bg-[#FAF8F4]">
+        <ReactFlow
+          nodes={nodes}
+          edges={computedEdges}
+          nodeTypes={NODE_TYPES}
+          onNodesChange={onNodesChange}
+          onNodeClick={(_evt, node) => {
+            if (node.data?.rec) onSelectRecord(node.data.rec);
+          }}
+          fitView
+          fitViewOptions={{ padding: 0.14 }}
+          minZoom={0.35}
+          maxZoom={1.8}
+        >
+          <Background gap={22} size={1} color="#DDD5C7" />
+          <Controls showInteractive={false} />
+          <MiniMap
+            nodeColor={(n) => {
+              const d = n.data as ProofNodeData | undefined;
+              return d?.borderColor ?? '#D8D0C2';
+            }}
+            maskColor="rgba(248, 246, 241, 0.72)"
+            className="!border !border-[#E5DFD3] !rounded-lg"
+          />
+        </ReactFlow>
       </div>
     </div>
   );
