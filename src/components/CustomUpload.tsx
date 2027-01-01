@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
   UploadCloud,
   Sparkles,
@@ -11,6 +12,7 @@ import {
   Check,
   Scale,
   Loader2,
+  RotateCcw,
 } from 'lucide-react';
 import {
   ByokProvider,
@@ -20,6 +22,9 @@ import {
 import { BlackboardEngine } from '../engine/blackboard';
 import { extractDocumentText } from '../engine/pdfParser';
 import { generateCustomOmbudsmanRebuttal } from '../engine/rebuttal';
+import { downloadRebuttalPdf } from '../engine/pdfExport';
+
+const STORAGE_KEY = 'claimproof_custom_draft_v1';
 
 const SAMPLE_POLICY = `Policy Number: HLT-2021-440219 | Continuous Coverage: 66 months (ported from Star Health 42 months + 24 months current).
 Proposal Form Declaration: Occasional mild hypothyroidism declared at porting, underwritten at standard terms.
@@ -39,17 +44,53 @@ function downloadText(filename: string, content: string, mime: string) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  toast.success(`Downloaded ${filename}`);
+}
+
+interface StoredDraft {
+  policyholderName: string;
+  policyNumber: string;
+  claimedAmount: number;
+  policyText: string;
+  denialText: string;
+}
+
+function loadDraft(): StoredDraft {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoredDraft>;
+      return {
+        policyholderName: typeof parsed.policyholderName === 'string' ? parsed.policyholderName : 'A. Sharma',
+        policyNumber: typeof parsed.policyNumber === 'string' ? parsed.policyNumber : 'HLT-2021-440219',
+        claimedAmount: typeof parsed.claimedAmount === 'number' ? parsed.claimedAmount : 290000,
+        policyText: typeof parsed.policyText === 'string' ? parsed.policyText : SAMPLE_POLICY,
+        denialText: typeof parsed.denialText === 'string' ? parsed.denialText : SAMPLE_DENIAL,
+      };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return {
+    policyholderName: 'A. Sharma',
+    policyNumber: 'HLT-2021-440219',
+    claimedAmount: 290000,
+    policyText: SAMPLE_POLICY,
+    denialText: SAMPLE_DENIAL,
+  };
 }
 
 export const CustomUpload: React.FC = () => {
-  const [policyholderName, setPolicyholderName] = useState('A. Sharma');
-  const [policyNumber, setPolicyNumber] = useState('HLT-2021-440219');
-  const [claimedAmount, setClaimedAmount] = useState(290000);
-  const [policyText, setPolicyText] = useState(SAMPLE_POLICY);
-  const [denialText, setDenialText] = useState(SAMPLE_DENIAL);
+  const initialDraft = useMemo(() => loadDraft(), []);
+  const [policyholderName, setPolicyholderName] = useState(initialDraft.policyholderName);
+  const [policyNumber, setPolicyNumber] = useState(initialDraft.policyNumber);
+  const [claimedAmount, setClaimedAmount] = useState(initialDraft.claimedAmount);
+  const [policyText, setPolicyText] = useState(initialDraft.policyText);
+  const [denialText, setDenialText] = useState(initialDraft.denialText);
   const [policyMeta, setPolicyMeta] = useState<string | null>(null);
   const [denialMeta, setDenialMeta] = useState<string | null>(null);
   const [parsingSide, setParsingSide] = useState<'policy' | 'denial' | null>(null);
+  const [parseProgress, setParseProgress] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
 
   const [byokProvider, setByokProvider] = useState<ByokProvider>('none');
@@ -67,6 +108,22 @@ export const CustomUpload: React.FC = () => {
     null
   );
 
+  // Persist user draft locally (zero server storage)
+  useEffect(() => {
+    try {
+      const payload: StoredDraft = {
+        policyholderName,
+        policyNumber,
+        claimedAmount,
+        policyText,
+        denialText,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [policyholderName, policyNumber, claimedAmount, policyText, denialText]);
+
   const customRebuttal = useMemo(() => {
     if (!auditResult) return '';
     return generateCustomOmbudsmanRebuttal({
@@ -77,6 +134,24 @@ export const CustomUpload: React.FC = () => {
     });
   }, [auditResult, policyholderName, policyNumber, claimedAmount]);
 
+  const handleResetSample = () => {
+    setPolicyholderName('A. Sharma');
+    setPolicyNumber('HLT-2021-440219');
+    setClaimedAmount(290000);
+    setPolicyText(SAMPLE_POLICY);
+    setDenialText(SAMPLE_DENIAL);
+    setPolicyMeta(null);
+    setDenialMeta(null);
+    setParseError(null);
+    setAuditResult(null);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    toast.info('Reset to sample claim draft');
+  };
+
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     side: 'policy' | 'denial'
@@ -85,8 +160,9 @@ export const CustomUpload: React.FC = () => {
     if (!file) return;
     setParseError(null);
     setParsingSide(side);
+    setParseProgress(`Starting ${file.name}...`);
     try {
-      const extracted = await extractDocumentText(file);
+      const extracted = await extractDocumentText(file, (msg) => setParseProgress(msg));
       const badge = `${extracted.fileName} (${extracted.kind.toUpperCase()} · ${extracted.pageCount}p · ${extracted.text.length.toLocaleString()} chars)`;
       if (side === 'policy') {
         setPolicyText(extracted.text);
@@ -95,14 +171,21 @@ export const CustomUpload: React.FC = () => {
         setDenialText(extracted.text);
         setDenialMeta(badge);
       }
+      toast.success(
+        extracted.kind.includes('ocr')
+          ? `OCR extracted text from ${file.name} locally`
+          : `Parsed ${file.name} locally`
+      );
     } catch (err) {
-      setParseError(
+      const msg =
         err instanceof Error
           ? `Could not parse "${file.name}": ${err.message}`
-          : 'Failed to read document.'
-      );
+          : 'Failed to read document.';
+      setParseError(msg);
+      toast.error(msg);
     } finally {
       setParsingSide(null);
+      setParseProgress(null);
       e.target.value = '';
     }
   };
@@ -122,6 +205,7 @@ export const CustomUpload: React.FC = () => {
       byokModel,
     });
     setAuditResult(result);
+    toast.success(`Audit complete — ${result.matchedRules.length} IRDAI rule signal(s) verified`);
 
     const canCallLlm =
       byokProvider === 'ollama' ||
@@ -141,7 +225,9 @@ export const CustomUpload: React.FC = () => {
         });
         setByokOutput(synthesis);
       } catch (err) {
-        setByokError(err instanceof Error ? err.message : 'BYOK request failed.');
+        const msg = err instanceof Error ? err.message : 'BYOK request failed.';
+        setByokError(msg);
+        toast.error(msg);
       } finally {
         setByokLoading(false);
       }
@@ -152,7 +238,19 @@ export const CustomUpload: React.FC = () => {
     if (!customRebuttal) return;
     await navigator.clipboard.writeText(customRebuttal);
     setCopiedRebuttal(true);
+    toast.success('Copied custom Ombudsman rebuttal');
     setTimeout(() => setCopiedRebuttal(false), 1800);
+  };
+
+  const handleDownloadPdf = () => {
+    if (!auditResult || !customRebuttal) return;
+    downloadRebuttalPdf({
+      filename: `${auditResult.runState.board.id}-ombudsman-rebuttal.pdf`,
+      title: `Insurance Ombudsman Appeal — ${policyNumber || 'Custom Claim'}`,
+      subtitle: `${policyholderName || 'Policyholder'} | Disputed: Rs. ${claimedAmount.toLocaleString('en-IN')} | Digest: ${auditResult.runState.packet.packet_digest.slice(0, 16)}...`,
+      bodyText: customRebuttal,
+    });
+    toast.success('Downloaded custom Ombudsman Appeal PDF');
   };
 
   const severityStyles = (sev: 'critical' | 'high' | 'medium') =>
@@ -166,21 +264,36 @@ export const CustomUpload: React.FC = () => {
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       {/* Input Form */}
       <div className="bg-white border border-[#E5DFD3] rounded-xl p-5 shadow-xs space-y-4">
-        <div>
-          <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] font-mono-code text-[11px] font-semibold">
-            100% Client-Side PDF + TXT · Zero API Cost · 8 IRDAI 2024 Rules
-          </span>
-          <h3 className="font-serif-display text-2xl text-[#1A1816] mt-2">
-            Audit Your Own Health Insurance Denial (PDF / Text)
-          </h3>
-          <p className="text-xs text-[#6B645A] mt-0.5">
-            Upload real <code className="font-mono-code">.pdf</code>,{' '}
-            <code className="font-mono-code">.txt</code>, or{' '}
-            <code className="font-mono-code">.md</code> Policy &amp; Denial Letters. PDF parsing
-            runs locally via <code className="font-mono-code">pdfjs-dist</code> — zero server
-            uploads, zero API keys required.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] font-mono-code text-[11px] font-semibold">
+              100% On-Device PDF + Photo OCR · Zero API Cost
+            </span>
+            <h3 className="font-serif-display text-2xl text-[#1A1816] mt-2">
+              Audit Your Own Denial (PDF, Phone Photo, Scan or Text)
+            </h3>
+            <p className="text-xs text-[#6B645A] mt-0.5">
+              Drop real <code className="font-mono-code">.pdf</code>,{' '}
+              <code className="font-mono-code">.jpg</code>/<code className="font-mono-code">.png</code>{' '}
+              photos, or scanned letters. Text extraction &amp; lazy{' '}
+              <code className="font-mono-code">tesseract.js</code> OCR run strictly in your browser;
+              drafts auto-save locally.
+            </p>
+          </div>
+          <button
+            onClick={handleResetSample}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D8D0C2] bg-[#FAF8F4] hover:bg-[#EFEAE0] text-[11px] font-medium text-[#57534E] hover:text-[#1A1816] cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" /> Reset Sample
+          </button>
         </div>
+
+        {parseProgress && (
+          <div className="p-2.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-xs text-[#92400E] flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <span>{parseProgress}</span>
+          </div>
+        )}
 
         {parseError && (
           <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FCA5A5] text-xs text-[#991B1B]">
@@ -234,10 +347,10 @@ export const CustomUpload: React.FC = () => {
               ) : (
                 <UploadCloud className="w-3.5 h-3.5" />
               )}
-              Upload PDF / TXT
+              Upload PDF / Photo / TXT
               <input
                 type="file"
-                accept=".pdf,.txt,.md"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
                 onChange={(e) => handleFileUpload(e, 'policy')}
                 className="hidden"
               />
@@ -268,10 +381,10 @@ export const CustomUpload: React.FC = () => {
               ) : (
                 <UploadCloud className="w-3.5 h-3.5" />
               )}
-              Upload PDF / TXT
+              Upload PDF / Photo / TXT
               <input
                 type="file"
-                accept=".pdf,.txt,.md"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
                 onChange={(e) => handleFileUpload(e, 'denial')}
                 className="hidden"
               />
@@ -382,12 +495,12 @@ export const CustomUpload: React.FC = () => {
           <div className="h-full flex flex-col items-center justify-center text-center py-14 space-y-3">
             <ShieldCheck className="w-10 h-10 text-[#A99F8D]" />
             <h4 className="font-serif-display text-2xl text-[#1A1816]">
-              Ready to Audit Your Claim PDF or Text
+              Ready to Audit Your Claim PDF, Photo or Text
             </h4>
             <p className="text-xs text-[#6B645A] max-w-sm">
               Click <strong>Run Zero-Cost 8-Rule IRDAI Blackboard Audit</strong> on the pre-filled
-              sample or drop your own <code className="font-mono-code">.pdf</code> denial letter to
-              generate quote-verified findings, an Insurance Ombudsman rebuttal, and exportable{' '}
+              sample or drop your own <code className="font-mono-code">.pdf</code> / phone photo to
+              generate quote-verified findings, a downloadable vector PDF appeal, and{' '}
               <code className="font-mono-code">events.jsonl</code>.
             </p>
           </div>
@@ -499,7 +612,7 @@ export const CustomUpload: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     onClick={handleCopyRebuttal}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#D8D0C2] bg-[#FAF8F4] text-xs cursor-pointer"
@@ -519,10 +632,17 @@ export const CustomUpload: React.FC = () => {
                         'text/markdown'
                       )
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1A1816] text-white text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#D8D0C2] bg-[#FAF8F4] text-xs cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Download .md
+                    .md
+                  </button>
+                  <button
+                    onClick={handleDownloadPdf}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1A1816] text-white text-xs font-medium cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download PDF
                   </button>
                 </div>
                 <pre className="whitespace-pre-wrap font-mono-code text-[11px] leading-relaxed p-3.5 rounded-lg bg-[#FAF8F4] border border-[#E5DFD3] max-h-[390px] overflow-y-auto text-[#1A1816]">

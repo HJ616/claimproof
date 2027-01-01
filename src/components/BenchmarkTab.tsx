@@ -28,8 +28,83 @@ import {
 export const BenchmarkTab: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [graderInput, setGraderInput] = useState<string>(SAMPLE_IRYS_LIVE_OUTPUT);
+  const [graderMode, setGraderMode] = useState<'annotated' | 'edit'>('annotated');
 
   const gradeReport = useMemo(() => gradeAiOutputOnCase1(graderInput), [graderInput]);
+
+  const renderAnnotatedOutput = () => {
+    // Build inline color-coded spans over graderInput:
+    // green = verified verbatim quote, red = unverified/paraphrased quote, amber = secondary blog domain
+    type Span = { start: number; end: number; kind: 'verified' | 'unverified' | 'blog'; title: string };
+    const spans: Span[] = [];
+
+    for (const q of gradeReport.quoteChecks) {
+      const idx = graderInput.indexOf(q.quote);
+      if (idx !== -1) {
+        spans.push({
+          start: idx,
+          end: idx + q.quote.length,
+          kind: q.verified ? 'verified' : 'unverified',
+          title: q.verified
+            ? `Verified verbatim inside ${q.matchedSourceId}`
+            : 'Paraphrased / not found verbatim in Case 1 corpus',
+        });
+      }
+    }
+
+    for (const domain of gradeReport.secondaryBlogDomains) {
+      const escaped = domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(graderInput)) !== null) {
+        spans.push({
+          start: m.index,
+          end: m.index + m[0].length,
+          kind: 'blog',
+          title: `Secondary web source (${domain}) — not a primary statutory circular`,
+        });
+      }
+    }
+
+    spans.sort((a, b) => a.start - b.start);
+    const nonOverlapping: Span[] = [];
+    let cursor = 0;
+    for (const s of spans) {
+      if (s.start >= cursor) {
+        nonOverlapping.push(s);
+        cursor = s.end;
+      }
+    }
+
+    const parts: React.ReactNode[] = [];
+    let pos = 0;
+    nonOverlapping.forEach((s, i) => {
+      if (s.start > pos) {
+        parts.push(<span key={`t-${i}`}>{graderInput.slice(pos, s.start)}</span>);
+      }
+      const cls =
+        s.kind === 'verified'
+          ? 'bg-[#BBF7D0] text-[#14532D] px-0.5 rounded font-medium ring-1 ring-[#16A34A]/40'
+          : s.kind === 'unverified'
+          ? 'bg-[#FECACA] text-[#7F1D1D] px-0.5 rounded font-medium ring-1 ring-[#DC2626]/40 underline decoration-wavy decoration-[#DC2626]'
+          : 'bg-[#FDE68A] text-[#78350F] px-0.5 rounded font-semibold ring-1 ring-[#D97706]/50';
+      parts.push(
+        <mark key={`m-${i}`} title={s.title} className={cls}>
+          {graderInput.slice(s.start, s.end)}
+        </mark>
+      );
+      pos = s.end;
+    });
+    if (pos < graderInput.length) {
+      parts.push(<span key="tail">{graderInput.slice(pos)}</span>);
+    }
+
+    return (
+      <div className="p-3.5 rounded-lg border border-[#D8D0C2] bg-[#FFFEFB] text-xs leading-relaxed text-[#26231F] whitespace-pre-wrap max-h-[290px] overflow-y-auto">
+        {parts}
+      </div>
+    );
+  };
 
   const copyText = async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -105,18 +180,63 @@ export const BenchmarkTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Paste Box */}
+          {/* Paste / Annotated View Box */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#1A1816]">
-              AI Response to Verify (uses exact Case 1 corpus bytes):
-            </label>
-            <textarea
-              rows={11}
-              value={graderInput}
-              onChange={(e) => setGraderInput(e.target.value)}
-              placeholder="Paste output from Irys Web, ChatGPT, Claude, or Gemini here..."
-              className="w-full p-3 rounded-lg border border-[#D8D0C2] bg-[#FAF8F4] font-mono-code text-xs leading-relaxed text-[#1A1816]"
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-medium text-[#1A1816]">
+                AI Response (Case 1 corpus verification):
+              </label>
+              <div className="inline-flex rounded-md border border-[#D8D0C2] bg-white overflow-hidden text-[11px] font-medium">
+                <button
+                  onClick={() => setGraderMode('annotated')}
+                  className={`px-2.5 py-1 cursor-pointer ${
+                    graderMode === 'annotated'
+                      ? 'bg-[#1A1816] text-white'
+                      : 'text-[#57534E] hover:text-[#1A1816]'
+                  }`}
+                >
+                  Annotated Spans
+                </button>
+                <button
+                  onClick={() => setGraderMode('edit')}
+                  className={`px-2.5 py-1 cursor-pointer ${
+                    graderMode === 'edit'
+                      ? 'bg-[#1A1816] text-white'
+                      : 'text-[#57534E] hover:text-[#1A1816]'
+                  }`}
+                >
+                  Edit / Paste
+                </button>
+              </div>
+            </div>
+
+            {graderMode === 'annotated' ? (
+              <>
+                {renderAnnotatedOutput()}
+                <div className="flex flex-wrap items-center gap-3 text-[10.5px] font-mono-code text-[#57534E] pt-0.5">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#BBF7D0] ring-1 ring-[#16A34A]/50" />
+                    Verbatim Verified Quote
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#FECACA] ring-1 ring-[#DC2626]/50" />
+                    Paraphrased / Unverified
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#FDE68A] ring-1 ring-[#D97706]/50" />
+                    Secondary Blog Bleed
+                  </span>
+                </div>
+              </>
+            ) : (
+              <textarea
+                rows={11}
+                value={graderInput}
+                onChange={(e) => setGraderInput(e.target.value)}
+                placeholder="Paste output from Irys Web, ChatGPT, Claude, or Gemini here..."
+                className="w-full p-3 rounded-lg border border-[#D8D0C2] bg-[#FAF8F4] font-mono-code text-xs leading-relaxed text-[#1A1816]"
+              />
+            )}
           </div>
 
           {/* Live Scorecard */}

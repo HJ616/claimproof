@@ -74,11 +74,11 @@ flowchart LR
    * **Case 1 (Flagship — ₹4.85L Cardiac Stenting):** TPA rejects using an obsolete 8-year (96-month) moratorium while ignoring 36 ported months (true continuity = **64 months > 60-month IRDAI limit**), omits mandatory **Claims Review Committee (CRC)** approval, and ignores signed Proposal Form Q14(b). Click **"Simulate Session 2: GRO Counter-Reply"** to watch **DecisionGuard atomically reopen `rec_012`** and refute the insurer's post-hoc *"established fraud"* pretext using persistent memory!
    * **Case 2 (₹1.48L Partial Disallowance):** Legacy 48-month PED penalty at Month 39 (breaching IRDAI's **36-month cap**) + blanket proportionate deduction illegally applied to expressly exempt MRP pharmacy & diagnostics.
    * **Case 3 (₹62.4K Cashless Delay & Rider):** Paid **Consumables Shield Rider** ignored + extra hospital day billed solely because insurer took **9h 15m** to approve discharge (breaching IRDAI's **3-hour cashless TAT mandate**).
-2. **Event-Sourced Time-Travel Scrubber + Live DecisionGuard Dispute Sandbox:** Scrub `events.jsonl` revision-by-revision (`rev 1` → `rev 19`), click any record to highlight its verbatim quote in the Source Corpus Viewer, or click **`Dispute`** on *any* active record to fire a real `bb_record(action: "dispute")` and watch **DecisionGuard atomically reopen dependent decisions** live across the Inspector & Provenance DAG.
-3. **Universal `@iqidis/blackboard-mcp` `events.jsonl` Importer:** Click **`Import events.jsonl`** to drag-and-drop *any* `.blackboard/<id>/events.jsonl` created by Claude Code, Codex, or the ClaimProof CLI and visually time-travel & graph it in-browser.
-4. **Live Source Tamper Test (`file_sha256`):** Click **"Simulate Tamper (Test Drift)"** on any corpus file to watch `bb_check` instantly invalidate compromised quotes and flag `stale_reopen_candidates`.
-5. **Audit Your Own Claim — Client-Side PDF + Text (8 IRDAI 2024 & Contract Act § 17 Rules):** Drag-and-drop real `.pdf`, `.txt`, or `.md` Policy & Denial Letters parsed 100% locally via `pdfjs-dist` (zero server uploads, zero API keys), generate a formal Insurance Ombudsman Rebuttal Letter + `events.jsonl`/`state.json` export, and optionally enhance with **Local Ollama (`http://localhost:11434`, 100% free)**, Gemini, OpenAI, or any OpenAI-compatible endpoint *(note: the Irys Long-Context API is currently waitlist-only at `irys.ai/irys-api`)*.
-6. **Live AI Output Citation Verifier (`bb_check` Grader):** In the **`Irys vs. Stateless`** tab, paste any answer from Irys Web, ChatGPT, Gemini, or Claude on Case 1 (or load our real Jan 1 Irys Web excerpt in one click) to deterministically grade verbatim quote precision, 6/6 contradiction coverage, and secondary web-blog citation bleed.
+2. **Interactive React Flow Proof Map & Time-Travel Scrubber:** Pan, zoom, drag, and click any node in the **`2. Proof Map`** (`@xyflow/react`) to animate its full upstream & downstream proof chain, scrub `events.jsonl` revision-by-revision (`rev 1` → `rev 19`), or click **`Dispute`** on *any* active record to watch **DecisionGuard atomically reopen dependent decisions** live.
+3. **Paper Document Reader with Auto-Scroll Quote Pulse & Anti-Tamper:** Clicking any proof card smoothly scrolls the formatted policy/denial paper sheet straight to the verified verbatim quote with a highlight pulse. Click **`Test Tamper`** to mutate a source file and watch `bb_check` flag SHA-256 drift instantly.
+4. **Formatted Legal Dossier, Vector PDF & IRDAI SLA Calculator:** View a clean Ombudsman filing layout, download a real **vector `.pdf`** (`jsPDF`), compute the **14-day GRO SLA deadline & ₹5,000/day Ombudsman penalty**, and export authentic `events.jsonl` / `state.json` directly openable with `@iqidis/blackboard-mcp` (repo includes root **`.mcp.json`**).
+5. **Audit Your Own Claim — PDF, Photos & Scanned-PDF OCR (`tesseract.js`):** Drag-and-drop real `.pdf`, `.jpg`/`.png` phone photos, `.txt`, or `.md` Policy & Denial Letters parsed 100% locally in-browser (lazy-loaded `tesseract.js` OCR auto-engages on images and scanned PDFs with zero server uploads and zero API cost; drafts persist in `localStorage`). Optional **Local Ollama (`localhost:11434`)**, Gemini, OpenAI, or custom endpoint BYOK *(note: the Irys Long-Context API is currently waitlist-only at `irys.ai/irys-api`)*.
+6. **Live AI Output Citation Verifier (`bb_check` Grader) with Inline Highlights:** In **`Irys Benchmark & Grader`**, inspect inline color-coded spans (green = verbatim verified, red = paraphrased/unverified, amber = secondary web-blog bleed) over our live Jan 1 Irys Web run or any pasted ChatGPT/Gemini/Claude output.
 
 ---
 
@@ -121,7 +121,7 @@ npm run dev
 # 4. Run CLI to emit wire-compatible .blackboard/ files for Claude Code / Codex
 npm run cli -- --case case1-cardiac-moratorium --stage 2
 
-# 5. Inspect the generated board directly with Irys's official MCP server
+# 5. Inspect the generated board directly with Irys's official MCP server (root .mcp.json included!)
 claude mcp add blackboard -- npx @iqidis/blackboard-mcp
 ```
 
